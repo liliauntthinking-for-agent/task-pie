@@ -40,7 +40,6 @@ class ProjectResponse(BaseModel):
 class TaskCreate(BaseModel):
     name: str
     project_id: str
-    description: Optional[str] = None
     prompt: str
     agent_type: str = "claude_code"
     model: Optional[str] = None
@@ -51,7 +50,6 @@ class TaskCreate(BaseModel):
 class TaskUpdate(BaseModel):
     name: Optional[str] = None
     project_id: Optional[str] = None
-    description: Optional[str] = None
     prompt: Optional[str] = None
     agent_type: Optional[str] = None
     model: Optional[str] = None
@@ -64,7 +62,6 @@ class TaskResponse(BaseModel):
     id: str
     name: str
     project_id: str
-    description: Optional[str]
     prompt: str
     agent_type: str
     model: Optional[str]

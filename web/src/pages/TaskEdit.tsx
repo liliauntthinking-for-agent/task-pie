@@ -9,32 +9,6 @@ const ALL_AGENT_OPTIONS = [
   { value: 'opencode', label: 'OpenCode' },
 ]
 
-const RECENT_MODELS_KEY = 'taskpie_recent_models'
-const MAX_RECENT_MODELS = 5
-
-function getRecentModels(agentType: string): string[] {
-  try {
-    const data = localStorage.getItem(RECENT_MODELS_KEY)
-    if (data) {
-      const parsed = JSON.parse(data)
-      return parsed[agentType] || []
-    }
-  } catch {}
-  return []
-}
-
-function saveRecentModel(agentType: string, model: string) {
-  if (!model.trim()) return
-  try {
-    const data = localStorage.getItem(RECENT_MODELS_KEY)
-    const parsed = data ? JSON.parse(data) : {}
-    const models = parsed[agentType] || []
-    const filtered = models.filter((m: string) => m !== model)
-    parsed[agentType] = [model, ...filtered].slice(0, MAX_RECENT_MODELS)
-    localStorage.setItem(RECENT_MODELS_KEY, JSON.stringify(parsed))
-  } catch {}
-}
-
 type AgentModels = Record<string, string[]>
 
 function parseSupportedAgents(supportedAgents: string | null): AgentModels {
@@ -54,13 +28,11 @@ function TaskEdit() {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [originalStatus, setOriginalStatus] = useState<string | null>(null)
-  const [recentModels, setRecentModels] = useState<string[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [clients, setClients] = useState<Client[]>([])
   const [formData, setFormData] = useState({
     name: '',
     project_id: '',
-    description: '',
     prompt: '',
     agent_type: '',
     model: '',
@@ -74,10 +46,6 @@ function TaskEdit() {
       loadTask()
     }
   }, [id])
-
-  useEffect(() => {
-    setRecentModels(getRecentModels(formData.agent_type))
-  }, [formData.agent_type])
 
   const loadData = async () => {
     try {
@@ -101,7 +69,6 @@ function TaskEdit() {
       setFormData({
         name: task.name,
         project_id: task.project_id,
-        description: task.description || '',
         prompt: task.prompt,
         agent_type: task.agent_type,
         model: task.model || '',
@@ -136,17 +103,57 @@ function TaskEdit() {
   }, [supportedAgents])
 
   const clientModels = useMemo(() => {
-    if (!boundClient?.supported_agents) return []
+    if (!boundClient?.supported_agents || !formData.agent_type) return []
     const parsed = parseSupportedAgents(boundClient.supported_agents)
     return parsed[formData.agent_type] || []
   }, [boundClient, formData.agent_type])
 
   const handleProjectChange = (project_id: string) => {
+    if (!project_id) {
+      setFormData(prev => ({
+        ...prev,
+        project_id: '',
+        agent_type: '',
+        model: ''
+      }))
+      return
+    }
+
+    const project = projects.find(p => p.id === project_id)
+    const client = project?.client_id ? clients.find(c => c.id === project.client_id) : null
+    
+    if (client?.supported_agents) {
+      const parsed = parseSupportedAgents(client.supported_agents)
+      const agents = Object.keys(parsed)
+      const firstAgent = agents[0] || ''
+      const firstModel = parsed[firstAgent]?.[0] || ''
+      
+      setFormData(prev => ({
+        ...prev,
+        project_id,
+        agent_type: firstAgent,
+        model: firstModel
+      }))
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        project_id,
+        agent_type: '',
+        model: ''
+      }))
+    }
+  }
+
+  const handleAgentChange = (agent_type: string) => {
+    const models = agent_type && boundClient?.supported_agents
+      ? parseSupportedAgents(boundClient.supported_agents)[agent_type] || []
+      : []
+    const firstModel = models[0] || ''
+    
     setFormData(prev => ({
       ...prev,
-      project_id,
-      agent_type: '',
-      model: ''
+      agent_type,
+      model: firstModel
     }))
   }
 
@@ -170,9 +177,6 @@ function TaskEdit() {
         await taskApi.update(id!, updateData)
       } else {
         await taskApi.create(formData)
-      }
-      if (formData.model.trim()) {
-        saveRecentModel(formData.agent_type, formData.model.trim())
       }
       navigate('/')
     } catch (err) {
@@ -263,7 +267,7 @@ function TaskEdit() {
                   id="agent_type"
                   name="agent_type"
                   value={formData.agent_type}
-                  onChange={handleChange}
+                  onChange={e => handleAgentChange(e.target.value)}
                   required
                   disabled={!formData.project_id || supportedAgents.length === 0}
                   className="input disabled:bg-slate-50 disabled:text-slate-400"
@@ -285,30 +289,22 @@ function TaskEdit() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="label" htmlFor="model">模型</label>
-                <input
+                <select
                   id="model"
                   name="model"
                   value={formData.model}
                   onChange={handleChange}
-                  placeholder={clientModels.length > 0 ? "选择或输入模型名称" : "输入模型名称"}
-                  list="model-list"
-                  className="input font-mono text-sm"
-                  disabled={!formData.agent_type}
-                />
-                <datalist id="model-list">
+                  required
+                  disabled={!formData.agent_type || clientModels.length === 0}
+                  className="input disabled:bg-slate-50 disabled:text-slate-400"
+                >
+                  <option value="">选择模型</option>
                   {clientModels.map(model => (
-                    <option key={model} value={model} />
+                    <option key={model} value={model}>{model}</option>
                   ))}
-                  {recentModels.map(model => (
-                    <option key={`recent-${model}`} value={model} />
-                  ))}
-                </datalist>
-                {formData.agent_type && (
-                  <p className="text-xs text-slate-400 mt-1">
-                    {clientModels.length > 0 
-                      ? `客户端支持 ${clientModels.length} 个模型`
-                      : '留空使用默认配置'}
-                  </p>
+                </select>
+                {formData.agent_type && clientModels.length === 0 && (
+                  <p className="text-xs text-amber-600 mt-1">该 Agent 未配置支持的模型</p>
                 )}
               </div>
               <div>
@@ -324,19 +320,6 @@ function TaskEdit() {
                 />
                 <p className="text-xs text-slate-400 mt-1">数值越大优先级越高</p>
               </div>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="description">任务描述</label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="详细描述任务目标和背景..."
-                rows={2}
-                className="input"
-              />
             </div>
 
             <div>
@@ -370,7 +353,7 @@ function TaskEdit() {
             <div className="flex items-center gap-3 pt-4">
               <button
                 type="submit"
-                disabled={saving || !formData.agent_type}
+                disabled={saving || !formData.agent_type || !formData.model}
                 className="btn btn-primary min-w-[120px]"
               >
                 {saving ? (

@@ -178,9 +178,6 @@ function Tasks() {
                       >
                         <td className="py-4 px-6">
                           <div className="font-medium text-slate-900">{task.name}</div>
-                          {task.description && (
-                            <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">{task.description}</div>
-                          )}
                         </td>
                         <td className="py-4 px-6">
                           <span className="text-sm text-slate-900">

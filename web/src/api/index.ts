@@ -21,7 +21,6 @@ export interface Task {
   id: string
   name: string
   project_id: string
-  description: string | null
   prompt: string
   agent_type: string
   model: string | null

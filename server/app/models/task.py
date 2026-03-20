@@ -26,7 +26,6 @@ class Task(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     project_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
-    description: Mapped[str] = mapped_column(Text, nullable=True)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     agent_type: Mapped[str] = mapped_column(String(50), default=AgentType.CLAUDE_CODE.value)
     model: Mapped[str] = mapped_column(String(100), nullable=True)
