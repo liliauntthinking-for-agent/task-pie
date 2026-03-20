@@ -9,6 +9,23 @@ const agentOptions = [
   { value: 'opencode', label: 'OpenCode' },
 ]
 
+const modelSuggestions: Record<string, string[]> = {
+  opencode: [
+    'anthropic/claude-sonnet-4',
+    'anthropic/claude-3-5-sonnet',
+    'openai/gpt-4o',
+    'openai/gpt-4.1',
+    'openai/o3',
+    'openai/o4-mini',
+  ],
+  claude_code: [
+    'claude-sonnet-4-20250514',
+    'claude-3-5-sonnet-20241022',
+    'claude-3-5-haiku-20241022',
+    'claude-3-opus-20240229',
+  ],
+}
+
 function TaskEdit() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -182,10 +199,16 @@ function TaskEdit() {
                   name="model"
                   value={formData.model}
                   onChange={handleChange}
-                  placeholder="如：anthropic/claude-sonnet-4"
+                  placeholder="选择或输入模型名称"
+                  list="model-list"
                   className="input font-mono text-sm"
                 />
-                <p className="text-xs text-slate-400 mt-1">留空使用 Agent CLI 默认配置。OpenCode 格式：provider/model</p>
+                <datalist id="model-list">
+                  {modelSuggestions[formData.agent_type]?.map(model => (
+                    <option key={model} value={model} />
+                  ))}
+                </datalist>
+                <p className="text-xs text-slate-400 mt-1">留空使用默认配置。OpenCode 格式：provider/model</p>
               </div>
               <div>
                 <label className="label" htmlFor="priority">优先级</label>
