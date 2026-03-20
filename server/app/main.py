@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
-from app.api import tasks, clients, history, poll
+from app.api import tasks, clients, history, poll, projects
 
 # Initialize database
 init_db()
@@ -25,6 +25,7 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(projects.router)
 app.include_router(tasks.router)
 app.include_router(clients.router)
 app.include_router(history.router)

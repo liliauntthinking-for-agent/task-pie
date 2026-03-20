@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom'
-import { House, Users, Clock, PlusCircle } from '@phosphor-icons/react'
+import { House, Users, Clock, PlusCircle, Folder } from '@phosphor-icons/react'
 import Tasks from './pages/Tasks'
+import Projects from './pages/Projects'
 import Clients from './pages/Clients'
 import History from './pages/History'
 import TaskEdit from './pages/TaskEdit'
@@ -10,6 +11,7 @@ function Sidebar() {
 
   const navItems = [
     { to: '/', icon: House, label: '任务管理' },
+    { to: '/projects', icon: Folder, label: '项目' },
     { to: '/clients', icon: Users, label: '客户端' },
     { to: '/history', icon: Clock, label: '执行历史' },
   ]
@@ -71,6 +73,7 @@ function App() {
             <Route path="/" element={<Tasks />} />
             <Route path="/tasks/new" element={<TaskEdit />} />
             <Route path="/tasks/:id/edit" element={<TaskEdit />} />
+            <Route path="/projects" element={<Projects />} />
             <Route path="/clients" element={<Clients />} />
             <Route path="/history" element={<History />} />
           </Routes>

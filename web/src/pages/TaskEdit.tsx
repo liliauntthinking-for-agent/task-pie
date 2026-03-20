@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowLeft, Spinner, Info } from '@phosphor-icons/react'
-import { taskApi, Task } from '../api'
+import { ArrowLeft, Spinner, Plus } from '@phosphor-icons/react'
+import { taskApi, Task, projectApi, Project } from '../api'
 
 const agentOptions = [
   { value: 'claude_code', label: 'Claude Code' },
@@ -44,13 +44,11 @@ function TaskEdit() {
   const [saving, setSaving] = useState(false)
   const [originalStatus, setOriginalStatus] = useState<string | null>(null)
   const [recentModels, setRecentModels] = useState<string[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
   const [formData, setFormData] = useState({
     name: '',
     project_id: '',
     description: '',
-    repo_url: '',
-    branch: 'main',
-    work_dir: '',
     prompt: '',
     agent_type: 'opencode',
     model: '',
@@ -59,6 +57,7 @@ function TaskEdit() {
   })
 
   useEffect(() => {
+    loadProjects()
     if (isEdit) {
       loadTask()
     }
@@ -67,6 +66,15 @@ function TaskEdit() {
   useEffect(() => {
     setRecentModels(getRecentModels(formData.agent_type))
   }, [formData.agent_type])
+
+  const loadProjects = async () => {
+    try {
+      const res = await projectApi.list()
+      setProjects(res.data)
+    } catch (err) {
+      console.error('Failed to load projects:', err)
+    }
+  }
 
   const loadTask = async () => {
     try {
@@ -78,9 +86,6 @@ function TaskEdit() {
         name: task.name,
         project_id: task.project_id,
         description: task.description || '',
-        repo_url: task.repo_url || '',
-        branch: task.branch || 'main',
-        work_dir: task.work_dir || '',
         prompt: task.prompt,
         agent_type: task.agent_type,
         model: task.model || '',
@@ -181,16 +186,35 @@ function TaskEdit() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label" htmlFor="project_id">项目 ID</label>
-                <input
-                  id="project_id"
-                  name="project_id"
-                  value={formData.project_id}
-                  onChange={handleChange}
-                  required
-                  placeholder="如：my-project"
-                  className="input font-mono"
-                />
+                <label className="label" htmlFor="project_id">项目</label>
+                <div className="flex gap-2">
+                  <select
+                    id="project_id"
+                    name="project_id"
+                    value={formData.project_id}
+                    onChange={handleChange}
+                    required
+                    className="input flex-1"
+                  >
+                    <option value="">选择项目</option>
+                    {projects.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/projects')}
+                    className="btn btn-secondary"
+                    title="管理项目"
+                  >
+                    <Plus size={18} />
+                  </button>
+                </div>
+                {formData.project_id && (
+                  <p className="text-xs text-slate-400 mt-1">
+                    {projects.find(p => p.id === formData.project_id)?.repo_url || '无仓库配置'}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="label" htmlFor="agent_type">Agent 类型</label>
@@ -253,44 +277,6 @@ function TaskEdit() {
                 rows={2}
                 className="input"
               />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="label" htmlFor="repo_url">仓库地址</label>
-                <input
-                  id="repo_url"
-                  name="repo_url"
-                  value={formData.repo_url}
-                  onChange={handleChange}
-                  placeholder="https://github.com/user/repo.git"
-                  className="input font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="branch">分支</label>
-                <input
-                  id="branch"
-                  name="branch"
-                  value={formData.branch}
-                  onChange={handleChange}
-                  placeholder="main"
-                  className="input"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="work_dir">工作目录</label>
-              <input
-                id="work_dir"
-                name="work_dir"
-                value={formData.work_dir}
-                onChange={handleChange}
-                placeholder="留空则使用默认目录"
-                className="input font-mono text-sm"
-              />
-              <p className="text-xs text-slate-400 mt-1">可选，覆盖默认的工作目录路径</p>
             </div>
 
             <div>

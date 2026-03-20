@@ -4,15 +4,23 @@ const api = axios.create({
   baseURL: '/api'
 })
 
-// Types
+// Project Types
+export interface Project {
+  id: string
+  name: string
+  repo_url: string | null
+  branch: string | null
+  work_dir: string | null
+  created_at: string
+  updated_at: string
+}
+
+// Task Types
 export interface Task {
   id: string
   name: string
   project_id: string
   description: string | null
-  repo_url: string | null
-  branch: string | null
-  work_dir: string | null
   prompt: string
   agent_type: string
   model: string | null
@@ -44,6 +52,24 @@ export interface ExecutionHistory {
   started_at: string
   finished_at: string | null
   created_at: string
+}
+
+// Project API
+export const projectApi = {
+  list: () =>
+    api.get<Project[]>('/projects'),
+
+  get: (id: string) =>
+    api.get<Project>(`/projects/${id}`),
+
+  create: (data: Partial<Project>) =>
+    api.post<Project>('/projects', data),
+
+  update: (id: string, data: Partial<Project>) =>
+    api.put<Project>(`/projects/${id}`, data),
+
+  delete: (id: string) =>
+    api.delete(`/projects/${id}`)
 }
 
 // Task API

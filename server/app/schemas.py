@@ -5,14 +5,39 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 
+# Project schemas
+class ProjectCreate(BaseModel):
+    name: str
+    repo_url: Optional[str] = None
+    branch: Optional[str] = "main"
+    work_dir: Optional[str] = None
+
+
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    repo_url: Optional[str] = None
+    branch: Optional[str] = None
+    work_dir: Optional[str] = None
+
+
+class ProjectResponse(BaseModel):
+    id: str
+    name: str
+    repo_url: Optional[str]
+    branch: Optional[str]
+    work_dir: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 # Task schemas
 class TaskCreate(BaseModel):
     name: str
     project_id: str
     description: Optional[str] = None
-    repo_url: Optional[str] = None
-    branch: Optional[str] = None
-    work_dir: Optional[str] = None
     prompt: str
     agent_type: str = "claude_code"
     model: Optional[str] = None
@@ -24,9 +49,6 @@ class TaskUpdate(BaseModel):
     name: Optional[str] = None
     project_id: Optional[str] = None
     description: Optional[str] = None
-    repo_url: Optional[str] = None
-    branch: Optional[str] = None
-    work_dir: Optional[str] = None
     prompt: Optional[str] = None
     agent_type: Optional[str] = None
     model: Optional[str] = None
@@ -40,9 +62,6 @@ class TaskResponse(BaseModel):
     name: str
     project_id: str
     description: Optional[str]
-    repo_url: Optional[str]
-    branch: Optional[str]
-    work_dir: Optional[str]
     prompt: str
     agent_type: str
     model: Optional[str]
@@ -97,9 +116,23 @@ class HistoryResponse(BaseModel):
 
 
 # Poll/Report schemas
+class TaskPollData(BaseModel):
+    """Task data with project info for client execution."""
+    id: str
+    name: str
+    project_id: str
+    prompt: str
+    agent_type: str
+    model: Optional[str]
+    timeout: int
+    repo_url: Optional[str]
+    branch: Optional[str]
+    work_dir: Optional[str]
+
+
 class TaskPollResponse(BaseModel):
     has_task: bool
-    task: Optional[TaskResponse] = None
+    task: Optional[TaskPollData] = None
 
 
 class ReportRequest(BaseModel):

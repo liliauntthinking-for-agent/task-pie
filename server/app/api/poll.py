@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime
 from app.database import get_db
-from app.models import Task, Client, ExecutionHistory, TaskStatus
-from app.schemas import TaskPollResponse, ReportRequest
+from app.models import Task, Client, ExecutionHistory, TaskStatus, Project
+from app.schemas import TaskPollResponse, TaskPollData, ReportRequest
 
 router = APIRouter(prefix="/api", tags=["poll"])
 
@@ -19,18 +19,15 @@ def poll_task(client_id: str, db: Session = Depends(get_db)):
     2. No other running task for the same project_id
     Ordered by priority (desc) then created_at (asc)
     """
-    # Verify client exists
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
 
-    # Get all running tasks' project_ids
     running_project_ids = db.query(Task.project_id).filter(
         Task.status == TaskStatus.RUNNING.value
     ).all()
     running_project_ids = [p[0] for p in running_project_ids]
 
-    # Find a pending task whose project_id is not currently running
     task = db.query(Task).filter(
         Task.status == TaskStatus.PENDING.value,
         ~Task.project_id.in_(running_project_ids) if running_project_ids else True
@@ -42,13 +39,27 @@ def poll_task(client_id: str, db: Session = Depends(get_db)):
     if not task:
         return TaskPollResponse(has_task=False)
 
-    # Mark task as running
+    project = db.query(Project).filter(Project.id == task.project_id).first()
+
     task.status = TaskStatus.RUNNING.value
     task.client_id = client_id
     db.commit()
     db.refresh(task)
 
-    return TaskPollResponse(has_task=True, task=task)
+    task_data = TaskPollData(
+        id=task.id,
+        name=task.name,
+        project_id=task.project_id,
+        prompt=task.prompt,
+        agent_type=task.agent_type,
+        model=task.model,
+        timeout=task.timeout,
+        repo_url=project.repo_url if project else None,
+        branch=project.branch if project else None,
+        work_dir=project.work_dir if project else None
+    )
+
+    return TaskPollResponse(has_task=True, task=task_data)
 
 
 @router.post("/report")

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty, ArrowClockwise } from '@phosphor-icons/react'
-import { taskApi, Task } from '../api'
+import { taskApi, Task, projectApi, Project } from '../api'
 import { formatDate } from '../utils'
 import clsx from 'clsx'
 
@@ -28,21 +28,27 @@ function TaskSkeleton() {
 
 function Tasks() {
   const [tasks, setTasks] = useState<Task[]>([])
+  const [projects, setProjects] = useState<Record<string, Project>>({})
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [retryId, setRetryId] = useState<string | null>(null)
 
   useEffect(() => {
-    loadTasks()
+    loadData()
   }, [filter])
 
-  const loadTasks = async () => {
+  const loadData = async () => {
     try {
       setLoading(true)
-      const params = filter ? { status: filter } : undefined
-      const res = await taskApi.list(params)
-      setTasks(res.data)
+      const [tasksRes, projectsRes] = await Promise.all([
+        taskApi.list(filter ? { status: filter } : undefined),
+        projectApi.list()
+      ])
+      setTasks(tasksRes.data)
+      const projectMap: Record<string, Project> = {}
+      projectsRes.data.forEach(p => { projectMap[p.id] = p })
+      setProjects(projectMap)
     } catch (err) {
       console.error('Failed to load tasks:', err)
     } finally {
@@ -55,7 +61,7 @@ function Tasks() {
     setDeleteId(id)
     try {
       await taskApi.delete(id)
-      loadTasks()
+      loadData()
     } catch (err) {
       console.error('Failed to delete task:', err)
     } finally {
@@ -67,7 +73,7 @@ function Tasks() {
     setRetryId(id)
     try {
       await taskApi.update(id, { status: 'pending' })
-      loadTasks()
+      loadData()
     } catch (err) {
       console.error('Failed to retry task:', err)
     } finally {
@@ -177,9 +183,9 @@ function Tasks() {
                           )}
                         </td>
                         <td className="py-4 px-6">
-                          <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">
-                            {task.project_id}
-                          </code>
+                          <span className="text-sm text-slate-900">
+                            {projects[task.project_id]?.name || task.project_id}
+                          </span>
                         </td>
                         <td className="py-4 px-6">
                           <span className={clsx(
