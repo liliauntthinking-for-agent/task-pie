@@ -47,10 +47,8 @@ class TaskExecutor:
 
     async def execute(self, task: Dict[str, Any]) -> ExecutionResult:
         """Execute a task."""
-        # Prepare workspace
         work_dir = task.get("work_dir") or await self.prepare_workspace(task)
 
-        # Get agent
         agent_type = task.get("agent_type", "claude_code")
         try:
             agent = get_agent(agent_type)
@@ -61,15 +59,16 @@ class TaskExecutor:
                 error=str(e)
             )
 
-        # Execute
         prompt = task.get("prompt", "")
         timeout = task.get("timeout", 3600)
+        model = task.get("model")
 
-        print(f"Executing task with {agent_type}...")
+        print(f"Executing task with {agent_type}" + (f" (model: {model})" if model else "") + "...")
         result = await agent.execute(
             prompt=prompt,
             work_dir=work_dir,
-            timeout=timeout
+            timeout=timeout,
+            model=model
         )
 
         return result

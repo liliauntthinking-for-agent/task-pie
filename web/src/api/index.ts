@@ -15,6 +15,7 @@ export interface Task {
   work_dir: string | null
   prompt: string
   agent_type: string
+  model: string | null
   priority: number
   status: string
   client_id: string | null

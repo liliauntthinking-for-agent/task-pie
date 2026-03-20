@@ -15,6 +15,7 @@ class TaskCreate(BaseModel):
     work_dir: Optional[str] = None
     prompt: str
     agent_type: str = "claude_code"
+    model: Optional[str] = None
     priority: int = 0
     timeout: int = 3600
 
@@ -28,6 +29,7 @@ class TaskUpdate(BaseModel):
     work_dir: Optional[str] = None
     prompt: Optional[str] = None
     agent_type: Optional[str] = None
+    model: Optional[str] = None
     priority: Optional[int] = None
     status: Optional[str] = None
     timeout: Optional[int] = None
@@ -43,6 +45,7 @@ class TaskResponse(BaseModel):
     work_dir: Optional[str]
     prompt: str
     agent_type: str
+    model: Optional[str]
     priority: int
     status: str
     client_id: Optional[str]

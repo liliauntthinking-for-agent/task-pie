@@ -32,9 +32,10 @@ class Task(Base):
     work_dir: Mapped[str] = mapped_column(String(512), nullable=True)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     agent_type: Mapped[str] = mapped_column(String(50), default=AgentType.CLAUDE_CODE.value)
+    model: Mapped[str] = mapped_column(String(100), nullable=True)
     priority: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default=TaskStatus.PENDING.value, index=True)
     client_id: Mapped[str] = mapped_column(String(36), nullable=True, index=True)
-    timeout: Mapped[int] = mapped_column(Integer, default=3600)  # 1 hour default
+    timeout: Mapped[int] = mapped_column(Integer, default=3600)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

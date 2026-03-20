@@ -9,6 +9,25 @@ const agentOptions = [
   { value: 'opencode', label: 'OpenCode' },
 ]
 
+const modelOptions: Record<string, { value: string; label: string }[]> = {
+  opencode: [
+    { value: '', label: '默认模型' },
+    { value: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4' },
+    { value: 'anthropic/claude-3-5-sonnet', label: 'Claude 3.5 Sonnet' },
+    { value: 'openai/gpt-4o', label: 'GPT-4o' },
+    { value: 'openai/gpt-4.1', label: 'GPT-4.1' },
+    { value: 'openai/o3', label: 'o3' },
+    { value: 'openai/o4-mini', label: 'o4-mini' },
+  ],
+  claude_code: [
+    { value: '', label: '默认模型' },
+    { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
+    { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet' },
+    { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
+    { value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' },
+  ],
+}
+
 function TaskEdit() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -26,6 +45,7 @@ function TaskEdit() {
     work_dir: '',
     prompt: '',
     agent_type: 'opencode',
+    model: '',
     priority: 0,
     timeout: 3600
   })
@@ -51,6 +71,7 @@ function TaskEdit() {
         work_dir: task.work_dir || '',
         prompt: task.prompt,
         agent_type: task.agent_type,
+        model: task.model || '',
         priority: task.priority,
         timeout: task.timeout
       })
@@ -172,6 +193,37 @@ function TaskEdit() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="label" htmlFor="model">模型</label>
+                <select
+                  id="model"
+                  name="model"
+                  value={formData.model}
+                  onChange={handleChange}
+                  className="input"
+                >
+                  {modelOptions[formData.agent_type]?.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-400 mt-1">留空使用 Agent CLI 默认配置</p>
+              </div>
+              <div>
+                <label className="label" htmlFor="priority">优先级</label>
+                <input
+                  type="number"
+                  id="priority"
+                  name="priority"
+                  value={formData.priority}
+                  onChange={handleChange}
+                  min={0}
+                  className="input"
+                />
+                <p className="text-xs text-slate-400 mt-1">数值越大优先级越高</p>
+              </div>
+            </div>
+
             <div>
               <label className="label" htmlFor="description">任务描述</label>
               <textarea
@@ -237,33 +289,18 @@ function TaskEdit() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="label" htmlFor="priority">优先级</label>
-                <input
-                  type="number"
-                  id="priority"
-                  name="priority"
-                  value={formData.priority}
-                  onChange={handleChange}
-                  min={0}
-                  className="input"
-                />
-                <p className="text-xs text-slate-400 mt-1">数值越大优先级越高</p>
-              </div>
-              <div>
-                <label className="label" htmlFor="timeout">超时时间（秒）</label>
-                <input
-                  type="number"
-                  id="timeout"
-                  name="timeout"
-                  value={formData.timeout}
-                  onChange={handleChange}
-                  min={60}
-                  className="input font-mono"
-                />
-                <p className="text-xs text-slate-400 mt-1">建议 1800-3600 秒</p>
-              </div>
+            <div>
+              <label className="label" htmlFor="timeout">超时时间（秒）</label>
+              <input
+                type="number"
+                id="timeout"
+                name="timeout"
+                value={formData.timeout}
+                onChange={handleChange}
+                min={60}
+                className="input font-mono"
+              />
+              <p className="text-xs text-slate-400 mt-1">建议 1800-3600 秒</p>
             </div>
 
             <div className="flex items-center gap-3 pt-4">
