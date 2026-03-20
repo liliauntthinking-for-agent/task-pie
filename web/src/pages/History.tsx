@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, Eye, X, CheckCircle, Warning, Spinner, Empty } from '@phosphor-icons/react'
+import { Clock, Eye, X, CheckCircle, Warning, Empty } from '@phosphor-icons/react'
 import { historyApi, ExecutionHistory, taskApi, Task } from '../api'
+import { formatDateTime, formatDuration } from '../utils'
 import clsx from 'clsx'
 
 function HistorySkeleton() {
@@ -42,24 +43,6 @@ function History() {
     } finally {
       setLoading(false)
     }
-  }
-
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('zh-CN', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-  }
-
-  const formatDuration = (start: string, end: string | null) => {
-    if (!end) return '-'
-    const duration = new Date(end).getTime() - new Date(start).getTime()
-    if (duration < 1000) return `${duration}ms`
-    if (duration < 60000) return `${Math.round(duration / 1000)}s`
-    return `${Math.round(duration / 60000)}m`
   }
 
   const getTaskName = (taskId: string) => {
@@ -139,7 +122,7 @@ function History() {
                           </code>
                         </td>
                         <td className="py-4 px-6 text-sm text-slate-500">
-                          {formatDate(h.started_at)}
+                          {formatDateTime(h.started_at)}
                         </td>
                         <td className="py-4 px-6">
                           <span className="text-sm text-slate-600 font-mono">
@@ -214,12 +197,12 @@ function History() {
                     </div>
                     <div className="bg-slate-50 rounded-xl p-4">
                       <div className="text-xs text-slate-500 mb-1">开始时间</div>
-                      <div className="text-sm text-slate-900">{formatDate(selectedHistory.started_at)}</div>
+                      <div className="text-sm text-slate-900">{formatDateTime(selectedHistory.started_at)}</div>
                     </div>
                     <div className="bg-slate-50 rounded-xl p-4">
                       <div className="text-xs text-slate-500 mb-1">结束时间</div>
                       <div className="text-sm text-slate-900">
-                        {selectedHistory.finished_at ? formatDate(selectedHistory.finished_at) : '-'}
+                        {selectedHistory.finished_at ? formatDateTime(selectedHistory.finished_at) : '-'}
                       </div>
                     </div>
                   </div>

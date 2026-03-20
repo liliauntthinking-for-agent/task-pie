@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty, Warning } from '@phosphor-icons/react'
+import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty } from '@phosphor-icons/react'
 import { taskApi, Task } from '../api'
+import { formatDate } from '../utils'
 import clsx from 'clsx'
 
 const statusOptions = [
@@ -59,15 +60,6 @@ function Tasks() {
     } finally {
       setDeleteId(null)
     }
-  }
-
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString('zh-CN', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
   }
 
   const getStatusLabel = (status: string) => {

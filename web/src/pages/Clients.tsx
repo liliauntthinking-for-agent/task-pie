@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash, Copy, Spinner, Desktop, Empty, CheckCircle } from '@phosphor-icons/react'
+import { Plus, Trash, Copy, Spinner, Desktop, CheckCircle } from '@phosphor-icons/react'
 import { clientApi, Client } from '../api'
+import { formatDate } from '../utils'
 import clsx from 'clsx'
 
 function ClientSkeleton() {
@@ -74,16 +75,6 @@ function Clients() {
     } finally {
       setDeleteId(null)
     }
-  }
-
-  const formatDate = (date: string | null) => {
-    if (!date) return '-'
-    return new Date(date).toLocaleString('zh-CN', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
   }
 
   const copyToClipboard = async (text: string, id: string) => {
