@@ -1,7 +1,7 @@
 """Client model."""
 
 from datetime import datetime
-from sqlalchemy import String, DateTime
+from sqlalchemy import String, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 import uuid
@@ -17,4 +17,5 @@ class Client(Base):
     status: Mapped[str] = mapped_column(String(20), default="offline", index=True)
     last_heartbeat: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     current_task_id: Mapped[str] = mapped_column(String(36), nullable=True)
+    supported_agents: Mapped[str] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

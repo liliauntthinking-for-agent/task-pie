@@ -79,11 +79,13 @@ class TaskResponse(BaseModel):
 # Client schemas
 class ClientCreate(BaseModel):
     name: str
+    supported_agents: Optional[str] = None
 
 
 class ClientUpdate(BaseModel):
     name: Optional[str] = None
     status: Optional[str] = None
+    supported_agents: Optional[str] = None
 
 
 class ClientResponse(BaseModel):
@@ -93,6 +95,7 @@ class ClientResponse(BaseModel):
     status: str
     last_heartbeat: Optional[datetime]
     current_task_id: Optional[str]
+    supported_agents: Optional[str]
     created_at: datetime
 
     class Config:

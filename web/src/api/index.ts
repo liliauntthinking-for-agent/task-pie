@@ -39,6 +39,7 @@ export interface Client {
   status: string
   last_heartbeat: string | null
   current_task_id: string | null
+  supported_agents: string | null
   created_at: string
 }
 
@@ -98,8 +99,8 @@ export const clientApi = {
   get: (id: string) =>
     api.get<Client>(`/clients/${id}`),
 
-  create: (name: string) =>
-    api.post<Client>('/clients', { name }),
+  create: (name: string, supportedAgents?: string) =>
+    api.post<Client>('/clients', { name, supported_agents: supportedAgents }),
 
   update: (id: string, data: Partial<Client>) =>
     api.put<Client>(`/clients/${id}`, data),

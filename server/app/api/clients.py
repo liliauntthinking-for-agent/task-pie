@@ -20,7 +20,11 @@ def list_clients(db: Session = Depends(get_db)):
 @router.post("/", response_model=ClientResponse)
 def create_client(client_data: ClientCreate, db: Session = Depends(get_db)):
     """Register a new client."""
-    client = Client(name=client_data.name, status="offline")
+    client = Client(
+        name=client_data.name,
+        status="offline",
+        supported_agents=client_data.supported_agents
+    )
     db.add(client)
     db.commit()
     db.refresh(client)

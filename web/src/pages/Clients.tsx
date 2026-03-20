@@ -1,9 +1,16 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash, Copy, Spinner, Desktop, CheckCircle } from '@phosphor-icons/react'
+import { Plus, Trash, Copy, Spinner, Desktop, CheckCircle, X } from '@phosphor-icons/react'
 import { clientApi, Client } from '../api'
 import { formatDate } from '../utils'
 import clsx from 'clsx'
+
+const AGENT_OPTIONS = [
+  { value: 'claude_code', label: 'Claude Code' },
+  { value: 'opencode', label: 'OpenCode' },
+]
+
+type AgentModels = Record<string, string[]>
 
 function ClientSkeleton() {
   return (
@@ -22,6 +29,9 @@ function Clients() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [newClientName, setNewClientName] = useState('')
+  const [selectedAgents, setSelectedAgents] = useState<string[]>([])
+  const [agentModels, setAgentModels] = useState<AgentModels>({})
+  const [currentModelInput, setCurrentModelInput] = useState<Record<string, string>>({})
   const [creating, setCreating] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -49,12 +59,38 @@ function Clients() {
     }
   }
 
+  const toggleAgent = (agent: string) => {
+    setSelectedAgents(prev => 
+      prev.includes(agent) 
+        ? prev.filter(a => a !== agent)
+        : [...prev, agent]
+    )
+  }
+
+  const addModel = (agent: string) => {
+    const model = currentModelInput[agent]?.trim()
+    if (!model) return
+    setAgentModels(prev => ({
+      ...prev,
+      [agent]: [...(prev[agent] || []), model]
+    }))
+    setCurrentModelInput(prev => ({ ...prev, [agent]: '' }))
+  }
+
+  const removeModel = (agent: string, model: string) => {
+    setAgentModels(prev => ({
+      ...prev,
+      [agent]: (prev[agent] || []).filter(m => m !== model)
+    }))
+  }
+
   const handleCreate = async () => {
     if (!newClientName.trim()) return
     setCreating(true)
     try {
-      await clientApi.create(newClientName)
-      setNewClientName('')
+      const supportedAgents = JSON.stringify(agentModels)
+      await clientApi.create(newClientName, supportedAgents)
+      resetForm()
       setShowCreate(false)
       loadClients()
     } catch (err) {
@@ -62,6 +98,13 @@ function Clients() {
     } finally {
       setCreating(false)
     }
+  }
+
+  const resetForm = () => {
+    setNewClientName('')
+    setSelectedAgents([])
+    setAgentModels({})
+    setCurrentModelInput({})
   }
 
   const handleDelete = async (id: string) => {
@@ -91,6 +134,15 @@ function Clients() {
     return map[status] || status
   }
 
+  const parseSupportedAgents = (supportedAgents: string | null): AgentModels => {
+    if (!supportedAgents) return {}
+    try {
+      return JSON.parse(supportedAgents)
+    } catch {
+      return {}
+    }
+  }
+
   return (
     <div className="p-8">
       <div className="max-w-7xl mx-auto">
@@ -114,31 +166,111 @@ function Clients() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="card mb-6 border-brand-200 bg-brand-50/50"
+              className="card mb-6"
             >
-              <h3 className="font-medium text-slate-900 mb-4">注册新客户端</h3>
-              <div className="flex gap-3">
-                <input
-                  type="text"
-                  value={newClientName}
-                  onChange={e => setNewClientName(e.target.value)}
-                  placeholder="客户端名称，如：dev-server-1"
-                  className="input flex-1"
-                  onKeyDown={e => e.key === 'Enter' && handleCreate()}
-                />
-                <button
-                  onClick={handleCreate}
-                  disabled={creating || !newClientName.trim()}
-                  className="btn btn-primary"
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-medium text-slate-900">注册新客户端</h3>
+                <button 
+                  onClick={() => { setShowCreate(false); resetForm() }}
+                  className="p-1 text-slate-400 hover:text-slate-600"
                 >
-                  {creating ? <Spinner size={18} className="animate-spin" /> : '创建'}
+                  <X size={20} />
                 </button>
-                <button
-                  onClick={() => { setShowCreate(false); setNewClientName('') }}
-                  className="btn btn-secondary"
-                >
-                  取消
-                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="label">客户端名称</label>
+                  <input
+                    type="text"
+                    value={newClientName}
+                    onChange={e => setNewClientName(e.target.value)}
+                    placeholder="如：dev-server-1"
+                    className="input"
+                  />
+                </div>
+
+                <div>
+                  <label className="label">支持的 Agent CLI</label>
+                  <div className="flex gap-3">
+                    {AGENT_OPTIONS.map(agent => (
+                      <label
+                        key={agent.value}
+                        className={clsx(
+                          'flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer transition-colors',
+                          selectedAgents.includes(agent.value)
+                            ? 'border-brand-500 bg-brand-50 text-brand-700'
+                            : 'border-slate-200 hover:border-slate-300'
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedAgents.includes(agent.value)}
+                          onChange={() => toggleAgent(agent.value)}
+                          className="hidden"
+                        />
+                        <span className="text-sm font-medium">{agent.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {selectedAgents.map(agent => (
+                  <div key={agent}>
+                    <label className="label">
+                      {AGENT_OPTIONS.find(a => a.value === agent)?.label} 支持的模型
+                    </label>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={currentModelInput[agent] || ''}
+                        onChange={e => setCurrentModelInput(prev => ({ ...prev, [agent]: e.target.value }))}
+                        placeholder="输入模型名称"
+                        className="input flex-1"
+                        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addModel(agent))}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addModel(agent)}
+                        className="btn btn-secondary"
+                      >
+                        添加
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(agentModels[agent] || []).map(model => (
+                        <span
+                          key={model}
+                          className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-700 rounded text-sm"
+                        >
+                          <code className="font-mono">{model}</code>
+                          <button
+                            onClick={() => removeModel(agent, model)}
+                            className="text-slate-400 hover:text-slate-600"
+                          >
+                            <X size={14} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    onClick={handleCreate}
+                    disabled={creating || !newClientName.trim()}
+                    className="btn btn-primary"
+                  >
+                    {creating ? <Spinner size={18} className="animate-spin" /> : '创建'}
+                  </button>
+                  <button
+                    onClick={() => { setShowCreate(false); resetForm() }}
+                    className="btn btn-secondary"
+                  >
+                    取消
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}
@@ -151,9 +283,9 @@ function Clients() {
                 <tr className="border-b border-slate-100">
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">客户端</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">状态</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">支持的 Agent</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">ID</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">Token</th>
-                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">当前任务</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">心跳</th>
                   <th className="text-right py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">操作</th>
                 </tr>
@@ -181,101 +313,113 @@ function Clients() {
                       </td>
                     </tr>
                   ) : (
-                    clients.map((client, index) => (
-                      <motion.tr
-                        key={client.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        transition={{ delay: index * 0.05 }}
-                        className="hover:bg-slate-50/50 transition-colors"
-                      >
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-3">
-                            <div className={clsx(
-                              'w-9 h-9 rounded-lg flex items-center justify-center',
-                              client.status === 'online' ? 'bg-emerald-100' :
-                              client.status === 'busy' ? 'bg-amber-100' : 'bg-slate-100'
-                            )}>
-                              <Desktop size={18} weight="fill" className={clsx(
-                                client.status === 'online' ? 'text-emerald-600' :
-                                client.status === 'busy' ? 'text-amber-600' : 'text-slate-400'
-                              )} />
+                    clients.map((client, index) => {
+                      const supported = parseSupportedAgents(client.supported_agents)
+                      return (
+                        <motion.tr
+                          key={client.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ delay: index * 0.05 }}
+                          className="hover:bg-slate-50/50 transition-colors"
+                        >
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-3">
+                              <div className={clsx(
+                                'w-9 h-9 rounded-lg flex items-center justify-center',
+                                client.status === 'online' ? 'bg-emerald-100' :
+                                client.status === 'busy' ? 'bg-amber-100' : 'bg-slate-100'
+                              )}>
+                                <Desktop size={18} weight="fill" className={clsx(
+                                  client.status === 'online' ? 'text-emerald-600' :
+                                  client.status === 'busy' ? 'text-amber-600' : 'text-slate-400'
+                                )} />
+                              </div>
+                              <span className="font-medium text-slate-900">{client.name}</span>
                             </div>
-                            <span className="font-medium text-slate-900">{client.name}</span>
-                          </div>
-                        </td>
-                        <td className="py-4 px-6">
-                          <span className={clsx('status-badge', `status-${client.status}`)}>
-                            {client.status === 'online' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />}
-                            {getStatusLabel(client.status)}
-                          </span>
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
-                              {client.id.slice(0, 8)}...
-                            </code>
-                            <button
-                              onClick={() => copyToClipboard(client.id, `id-${client.id}`)}
-                              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
-                              title="复制 ID"
-                            >
-                              {copiedId === `id-${client.id}` ? (
-                                <CheckCircle size={14} weight="fill" className="text-emerald-500" />
-                              ) : (
-                                <Copy size={14} />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
-                              {client.token.slice(0, 12)}...
-                            </code>
-                            <button
-                              onClick={() => copyToClipboard(client.token, `token-${client.id}`)}
-                              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
-                              title="复制 Token"
-                            >
-                              {copiedId === `token-${client.id}` ? (
-                                <CheckCircle size={14} weight="fill" className="text-emerald-500" />
-                              ) : (
-                                <Copy size={14} />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="py-4 px-6">
-                          {client.current_task_id ? (
-                            <code className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded">
-                              {client.current_task_id.slice(0, 8)}...
-                            </code>
-                          ) : (
-                            <span className="text-slate-400 text-sm">-</span>
-                          )}
-                        </td>
-                        <td className="py-4 px-6 text-sm text-slate-500">
-                          {formatDate(client.last_heartbeat)}
-                        </td>
-                        <td className="py-4 px-6">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleDelete(client.id)}
-                              disabled={deleteId === client.id}
-                              className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                            >
-                              {deleteId === client.id ? (
-                                <Spinner size={16} className="animate-spin" />
-                              ) : (
-                                <Trash size={16} />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                      </motion.tr>
-                    ))
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className={clsx('status-badge', `status-${client.status}`)}>
+                              {client.status === 'online' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />}
+                              {getStatusLabel(client.status)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6">
+                            {Object.keys(supported).length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {Object.entries(supported).map(([agent, models]) => (
+                                  <span
+                                    key={agent}
+                                    className="inline-flex items-center px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs"
+                                    title={models.join(', ')}
+                                  >
+                                    {AGENT_OPTIONS.find(a => a.value === agent)?.label || agent}
+                                    {models.length > 0 && ` (${models.length})`}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 text-sm">-</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-2">
+                              <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
+                                {client.id.slice(0, 8)}...
+                              </code>
+                              <button
+                                onClick={() => copyToClipboard(client.id, `id-${client.id}`)}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                                title="复制 ID"
+                              >
+                                {copiedId === `id-${client.id}` ? (
+                                  <CheckCircle size={14} weight="fill" className="text-emerald-500" />
+                                ) : (
+                                  <Copy size={14} />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-2">
+                              <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
+                                {client.token.slice(0, 12)}...
+                              </code>
+                              <button
+                                onClick={() => copyToClipboard(client.token, `token-${client.id}`)}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                                title="复制 Token"
+                              >
+                                {copiedId === `token-${client.id}` ? (
+                                  <CheckCircle size={14} weight="fill" className="text-emerald-500" />
+                                ) : (
+                                  <Copy size={14} />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6 text-sm text-slate-500">
+                            {formatDate(client.last_heartbeat)}
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => handleDelete(client.id)}
+                                disabled={deleteId === client.id}
+                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                              >
+                                {deleteId === client.id ? (
+                                  <Spinner size={16} className="animate-spin" />
+                                ) : (
+                                  <Trash size={16} />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+                        </motion.tr>
+                      )
+                    })
                   )}
                 </AnimatePresence>
               </tbody>
