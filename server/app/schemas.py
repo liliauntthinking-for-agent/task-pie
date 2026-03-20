@@ -1,0 +1,114 @@
+"""Pydantic schemas for API."""
+
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field
+
+
+# Task schemas
+class TaskCreate(BaseModel):
+    name: str
+    project_id: str
+    description: Optional[str] = None
+    repo_url: Optional[str] = None
+    branch: Optional[str] = None
+    work_dir: Optional[str] = None
+    prompt: str
+    agent_type: str = "claude_code"
+    priority: int = 0
+    timeout: int = 3600
+
+
+class TaskUpdate(BaseModel):
+    name: Optional[str] = None
+    project_id: Optional[str] = None
+    description: Optional[str] = None
+    repo_url: Optional[str] = None
+    branch: Optional[str] = None
+    work_dir: Optional[str] = None
+    prompt: Optional[str] = None
+    agent_type: Optional[str] = None
+    priority: Optional[int] = None
+    status: Optional[str] = None
+    timeout: Optional[int] = None
+
+
+class TaskResponse(BaseModel):
+    id: str
+    name: str
+    project_id: str
+    description: Optional[str]
+    repo_url: Optional[str]
+    branch: Optional[str]
+    work_dir: Optional[str]
+    prompt: str
+    agent_type: str
+    priority: int
+    status: str
+    client_id: Optional[str]
+    timeout: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Client schemas
+class ClientCreate(BaseModel):
+    name: str
+
+
+class ClientUpdate(BaseModel):
+    name: Optional[str] = None
+    status: Optional[str] = None
+
+
+class ClientResponse(BaseModel):
+    id: str
+    name: str
+    token: str
+    status: str
+    last_heartbeat: Optional[datetime]
+    current_task_id: Optional[str]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Execution history schemas
+class HistoryResponse(BaseModel):
+    id: str
+    task_id: str
+    client_id: str
+    status: str
+    output: Optional[str]
+    error: Optional[str]
+    started_at: datetime
+    finished_at: Optional[datetime]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Poll/Report schemas
+class TaskPollResponse(BaseModel):
+    has_task: bool
+    task: Optional[TaskResponse] = None
+
+
+class ReportRequest(BaseModel):
+    task_id: str
+    client_id: str
+    status: str  # success, failed
+    output: Optional[str] = None
+    error: Optional[str] = None
+    started_at: datetime
+    finished_at: Optional[datetime] = None
+
+
+class HeartbeatRequest(BaseModel):
+    client_id: str
+    current_task_id: Optional[str] = None

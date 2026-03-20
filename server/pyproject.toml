@@ -1,0 +1,16 @@
+[project]
+name = "task-pie-server"
+version = "0.1.0"
+description = "Agent CLI Task Scheduler Server"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "sqlalchemy>=2.0.0",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
