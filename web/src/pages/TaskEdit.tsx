@@ -9,21 +9,30 @@ const agentOptions = [
   { value: 'opencode', label: 'OpenCode' },
 ]
 
-const modelSuggestions: Record<string, string[]> = {
-  opencode: [
-    'anthropic/claude-sonnet-4',
-    'anthropic/claude-3-5-sonnet',
-    'openai/gpt-4o',
-    'openai/gpt-4.1',
-    'openai/o3',
-    'openai/o4-mini',
-  ],
-  claude_code: [
-    'claude-sonnet-4-20250514',
-    'claude-3-5-sonnet-20241022',
-    'claude-3-5-haiku-20241022',
-    'claude-3-opus-20240229',
-  ],
+const RECENT_MODELS_KEY = 'taskpie_recent_models'
+const MAX_RECENT_MODELS = 5
+
+function getRecentModels(agentType: string): string[] {
+  try {
+    const data = localStorage.getItem(RECENT_MODELS_KEY)
+    if (data) {
+      const parsed = JSON.parse(data)
+      return parsed[agentType] || []
+    }
+  } catch {}
+  return []
+}
+
+function saveRecentModel(agentType: string, model: string) {
+  if (!model.trim()) return
+  try {
+    const data = localStorage.getItem(RECENT_MODELS_KEY)
+    const parsed = data ? JSON.parse(data) : {}
+    const models = parsed[agentType] || []
+    const filtered = models.filter((m: string) => m !== model)
+    parsed[agentType] = [model, ...filtered].slice(0, MAX_RECENT_MODELS)
+    localStorage.setItem(RECENT_MODELS_KEY, JSON.stringify(parsed))
+  } catch {}
 }
 
 function TaskEdit() {
@@ -34,6 +43,7 @@ function TaskEdit() {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [originalStatus, setOriginalStatus] = useState<string | null>(null)
+  const [recentModels, setRecentModels] = useState<string[]>([])
   const [formData, setFormData] = useState({
     name: '',
     project_id: '',
@@ -53,6 +63,10 @@ function TaskEdit() {
       loadTask()
     }
   }, [id])
+
+  useEffect(() => {
+    setRecentModels(getRecentModels(formData.agent_type))
+  }, [formData.agent_type])
 
   const loadTask = async () => {
     try {
@@ -101,6 +115,9 @@ function TaskEdit() {
         await taskApi.update(id!, updateData)
       } else {
         await taskApi.create(formData)
+      }
+      if (formData.model.trim()) {
+        saveRecentModel(formData.agent_type, formData.model.trim())
       }
       navigate('/')
     } catch (err) {
@@ -204,7 +221,7 @@ function TaskEdit() {
                   className="input font-mono text-sm"
                 />
                 <datalist id="model-list">
-                  {modelSuggestions[formData.agent_type]?.map(model => (
+                  {recentModels.map(model => (
                     <option key={model} value={model} />
                   ))}
                 </datalist>
