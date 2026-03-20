@@ -19,8 +19,8 @@ class TaskExecutor:
 
     async def prepare_workspace(self, task: Dict[str, Any]) -> str:
         """Prepare workspace for task execution."""
-        project_id = task.get("project_id", "default")
-        work_dir = os.path.join(self.work_base_dir, project_id)
+        project_name = task.get("project_name", task.get("project_id", "default"))
+        work_dir = os.path.join(self.work_base_dir, project_name)
         os.makedirs(work_dir, exist_ok=True)
 
         # Clone repo if specified

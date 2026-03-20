@@ -124,6 +124,7 @@ class TaskPollData(BaseModel):
     id: str
     name: str
     project_id: str
+    project_name: str
     prompt: str
     agent_type: str
     model: Optional[str]

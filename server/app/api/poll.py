@@ -50,6 +50,7 @@ def poll_task(client_id: str, db: Session = Depends(get_db)):
         id=task.id,
         name=task.name,
         project_id=task.project_id,
+        project_name=project.name if project else task.project_id,
         prompt=task.prompt,
         agent_type=task.agent_type,
         model=task.model,
