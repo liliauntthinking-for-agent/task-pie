@@ -6,7 +6,6 @@ function Clients() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [newClientName, setNewClientName] = useState('')
-  const [createdClient, setCreatedClient] = useState<Client | null>(null)
 
   useEffect(() => {
     loadClients()
@@ -27,8 +26,7 @@ function Clients() {
   const handleCreate = async () => {
     if (!newClientName.trim()) return
     try {
-      const res = await clientApi.create(newClientName)
-      setCreatedClient(res.data)
+      await clientApi.create(newClientName)
       setNewClientName('')
       setShowCreate(false)
       loadClients()
@@ -66,19 +64,6 @@ function Clients() {
         </button>
       </div>
 
-      {createdClient && (
-        <div className="card" style={{ background: '#d4edda', borderColor: '#28a745' }}>
-          <h3>Client Created!</h3>
-          <p><strong>Name:</strong> {createdClient.name}</p>
-          <p><strong>ID:</strong> {createdClient.id} <button className="btn btn-secondary" onClick={() => copyToClipboard(createdClient.id)}>Copy</button></p>
-          <p><strong>Token:</strong> {createdClient.token} <button className="btn btn-secondary" onClick={() => copyToClipboard(createdClient.token)}>Copy</button></p>
-          <p style={{ marginTop: 12, color: '#666' }}>
-            Save these credentials! You'll need them to configure the client.
-          </p>
-          <button className="btn btn-secondary" onClick={() => setCreatedClient(null)}>Close</button>
-        </div>
-      )}
-
       {showCreate && (
         <div className="card">
           <h3>Create New Client</h3>
@@ -109,6 +94,8 @@ function Clients() {
               <tr>
                 <th>Name</th>
                 <th>Status</th>
+                <th>ID</th>
+                <th>Token</th>
                 <th>Current Task</th>
                 <th>Last Heartbeat</th>
                 <th>Created</th>
@@ -123,6 +110,14 @@ function Clients() {
                     <span className={`status-badge status-${client.status}`}>
                       {client.status}
                     </span>
+                  </td>
+                  <td>
+                    <code style={{ fontSize: 12 }}>{client.id}</code>
+                    <button className="btn btn-secondary" style={{ marginLeft: 4, padding: '2px 6px', fontSize: 12 }} onClick={() => copyToClipboard(client.id)}>Copy</button>
+                  </td>
+                  <td>
+                    <code style={{ fontSize: 12 }}>{client.token}</code>
+                    <button className="btn btn-secondary" style={{ marginLeft: 4, padding: '2px 6px', fontSize: 12 }} onClick={() => copyToClipboard(client.token)}>Copy</button>
                   </td>
                   <td>{client.current_task_id || '-'}</td>
                   <td>{formatDate(client.last_heartbeat)}</td>

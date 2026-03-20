@@ -19,13 +19,8 @@ class OpenCodeAgent(BaseAgent):
         **kwargs
     ) -> ExecutionResult:
         """Execute task using OpenCode CLI."""
-        # Build command - adjust based on actual OpenCode CLI syntax
-        command = [self.opencode_path]
+        command = [self.opencode_path, "run", prompt]
 
-        # Add prompt (adjust syntax as needed for OpenCode)
-        command.extend(["--prompt", prompt])
-
-        # Add optional flags
         if kwargs.get("model"):
             command.extend(["--model", kwargs["model"]])
 

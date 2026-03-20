@@ -90,7 +90,7 @@ python main.py
 | TASKPIE_CLIENT_TOKEN | - | 客户端 Token |
 | TASKPIE_CLIENT_NAME | default-client | 客户端名称 |
 | TASKPIE_POLL_INTERVAL | 5 | 轮询间隔(秒) |
-| TASKPIE_WORK_DIR | ./work | 工作目录 |
+| TASKPIE_WORK_DIR | ~/.task-pie/workspace | 工作目录 |
 | TASKPIE_CLAUDE_PATH | claude | Claude Code CLI 路径 |
 | TASKPIE_OPENCODE_PATH | opencode | OpenCode CLI 路径 |
 

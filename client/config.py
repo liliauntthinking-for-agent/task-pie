@@ -20,7 +20,7 @@ class Config:
     poll_interval: int = int(os.getenv("TASKPIE_POLL_INTERVAL", "5"))  # seconds
 
     # Execution settings
-    work_base_dir: str = os.getenv("TASKPIE_WORK_DIR", "./work")
+    work_base_dir: str = os.getenv("TASKPIE_WORK_DIR", os.path.expanduser("~/.task-pie/workspace"))
 
     # Agent settings
     claude_code_path: str = os.getenv("TASKPIE_CLAUDE_PATH", "claude")
