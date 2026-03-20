@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Trash, PencilSimple, Spinner, Folder, X } from '@phosphor-icons/react'
-import { projectApi, Project } from '../api'
+import { projectApi, Project, clientApi, Client } from '../api'
 import { formatDate } from '../utils'
 import clsx from 'clsx'
 
 function ProjectSkeleton() {
   return (
     <tr className="animate-pulse">
-      {[1, 2, 3, 4, 5].map(i => (
+      {[1, 2, 3, 4, 5, 6].map(i => (
         <td key={i} className="py-4">
           <div className="h-4 bg-slate-200 rounded w-3/4" />
         </td>
@@ -19,6 +19,7 @@ function ProjectSkeleton() {
 
 function Projects() {
   const [projects, setProjects] = useState<Project[]>([])
+  const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
@@ -28,20 +29,25 @@ function Projects() {
     name: '',
     repo_url: '',
     branch: 'main',
-    work_dir: ''
+    work_dir: '',
+    client_id: ''
   })
 
   useEffect(() => {
-    loadProjects()
+    loadData()
   }, [])
 
-  const loadProjects = async () => {
+  const loadData = async () => {
     try {
       setLoading(true)
-      const res = await projectApi.list()
-      setProjects(res.data)
+      const [projectsRes, clientsRes] = await Promise.all([
+        projectApi.list(),
+        clientApi.list()
+      ])
+      setProjects(projectsRes.data)
+      setClients(clientsRes.data)
     } catch (err) {
-      console.error('Failed to load projects:', err)
+      console.error('Failed to load data:', err)
     } finally {
       setLoading(false)
     }
@@ -52,9 +58,9 @@ function Projects() {
     setSaving(true)
     try {
       await projectApi.create(formData)
-      setFormData({ name: '', repo_url: '', branch: 'main', work_dir: '' })
+      resetForm()
       setShowForm(false)
-      loadProjects()
+      loadData()
     } catch (err) {
       console.error('Failed to create project:', err)
     } finally {
@@ -67,9 +73,9 @@ function Projects() {
     setSaving(true)
     try {
       await projectApi.update(editingProject.id, formData)
+      resetForm()
       setEditingProject(null)
-      setFormData({ name: '', repo_url: '', branch: 'main', work_dir: '' })
-      loadProjects()
+      loadData()
     } catch (err) {
       console.error('Failed to update project:', err)
     } finally {
@@ -82,7 +88,7 @@ function Projects() {
     setDeleteId(id)
     try {
       await projectApi.delete(id)
-      loadProjects()
+      loadData()
     } catch (err) {
       console.error('Failed to delete project:', err)
     } finally {
@@ -96,14 +102,24 @@ function Projects() {
       name: project.name,
       repo_url: project.repo_url || '',
       branch: project.branch || 'main',
-      work_dir: project.work_dir || ''
+      work_dir: project.work_dir || '',
+      client_id: project.client_id || ''
     })
+  }
+
+  const resetForm = () => {
+    setFormData({ name: '', repo_url: '', branch: 'main', work_dir: '', client_id: '' })
   }
 
   const closeForm = () => {
     setShowForm(false)
     setEditingProject(null)
-    setFormData({ name: '', repo_url: '', branch: 'main', work_dir: '' })
+    resetForm()
+  }
+
+  const getClientName = (clientId: string | null) => {
+    if (!clientId) return '-'
+    return clients.find(c => c.id === clientId)?.name || clientId
   }
 
   return (
@@ -150,6 +166,19 @@ function Projects() {
                   />
                 </div>
                 <div>
+                  <label className="label">绑定客户端</label>
+                  <select
+                    value={formData.client_id}
+                    onChange={e => setFormData(prev => ({ ...prev, client_id: e.target.value }))}
+                    className="input"
+                  >
+                    <option value="">选择客户端</option>
+                    {clients.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="label">仓库地址</label>
                   <input
                     value={formData.repo_url}
@@ -167,7 +196,7 @@ function Projects() {
                     className="input"
                   />
                 </div>
-                <div>
+                <div className="md:col-span-2">
                   <label className="label">工作目录</label>
                   <input
                     value={formData.work_dir}
@@ -199,9 +228,9 @@ function Projects() {
               <thead>
                 <tr className="border-b border-slate-100">
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">项目名称</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">绑定客户端</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">仓库地址</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">分支</th>
-                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">工作目录</th>
                   <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">创建时间</th>
                   <th className="text-right py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">操作</th>
                 </tr>
@@ -247,6 +276,11 @@ function Projects() {
                           </div>
                         </td>
                         <td className="py-4 px-6">
+                          <span className="text-sm text-slate-900">
+                            {getClientName(project.client_id)}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
                           {project.repo_url ? (
                             <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
                               {project.repo_url}
@@ -257,15 +291,6 @@ function Projects() {
                         </td>
                         <td className="py-4 px-6 text-sm text-slate-600">
                           {project.branch || '-'}
-                        </td>
-                        <td className="py-4 px-6">
-                          {project.work_dir ? (
-                            <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded font-mono">
-                              {project.work_dir}
-                            </code>
-                          ) : (
-                            <span className="text-slate-400 text-sm">默认</span>
-                          )}
                         </td>
                         <td className="py-4 px-6 text-sm text-slate-500">
                           {formatDate(project.created_at)}

@@ -11,6 +11,7 @@ class ProjectCreate(BaseModel):
     repo_url: Optional[str] = None
     branch: Optional[str] = "main"
     work_dir: Optional[str] = None
+    client_id: Optional[str] = None
 
 
 class ProjectUpdate(BaseModel):
@@ -18,6 +19,7 @@ class ProjectUpdate(BaseModel):
     repo_url: Optional[str] = None
     branch: Optional[str] = None
     work_dir: Optional[str] = None
+    client_id: Optional[str] = None
 
 
 class ProjectResponse(BaseModel):
@@ -26,6 +28,7 @@ class ProjectResponse(BaseModel):
     repo_url: Optional[str]
     branch: Optional[str]
     work_dir: Optional[str]
+    client_id: Optional[str]
     created_at: datetime
     updated_at: datetime
 

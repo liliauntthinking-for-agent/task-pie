@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Spinner } from '@phosphor-icons/react'
-import { taskApi, Task, projectApi, Project } from '../api'
+import { taskApi, Task, projectApi, Project, clientApi, Client } from '../api'
 
-const agentOptions = [
+const ALL_AGENT_OPTIONS = [
   { value: 'claude_code', label: 'Claude Code' },
   { value: 'opencode', label: 'OpenCode' },
 ]
@@ -35,6 +35,17 @@ function saveRecentModel(agentType: string, model: string) {
   } catch {}
 }
 
+type AgentModels = Record<string, string[]>
+
+function parseSupportedAgents(supportedAgents: string | null): AgentModels {
+  if (!supportedAgents) return {}
+  try {
+    return JSON.parse(supportedAgents)
+  } catch {
+    return {}
+  }
+}
+
 function TaskEdit() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -45,19 +56,20 @@ function TaskEdit() {
   const [originalStatus, setOriginalStatus] = useState<string | null>(null)
   const [recentModels, setRecentModels] = useState<string[]>([])
   const [projects, setProjects] = useState<Project[]>([])
+  const [clients, setClients] = useState<Client[]>([])
   const [formData, setFormData] = useState({
     name: '',
     project_id: '',
     description: '',
     prompt: '',
-    agent_type: 'opencode',
+    agent_type: '',
     model: '',
     priority: 0,
     timeout: 3600
   })
 
   useEffect(() => {
-    loadProjects()
+    loadData()
     if (isEdit) {
       loadTask()
     }
@@ -67,12 +79,16 @@ function TaskEdit() {
     setRecentModels(getRecentModels(formData.agent_type))
   }, [formData.agent_type])
 
-  const loadProjects = async () => {
+  const loadData = async () => {
     try {
-      const res = await projectApi.list()
-      setProjects(res.data)
+      const [projectsRes, clientsRes] = await Promise.all([
+        projectApi.list(),
+        clientApi.list()
+      ])
+      setProjects(projectsRes.data)
+      setClients(clientsRes.data)
     } catch (err) {
-      console.error('Failed to load projects:', err)
+      console.error('Failed to load data:', err)
     }
   }
 
@@ -98,6 +114,43 @@ function TaskEdit() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const selectedProject = useMemo(() => {
+    return projects.find(p => p.id === formData.project_id)
+  }, [projects, formData.project_id])
+
+  const boundClient = useMemo(() => {
+    if (!selectedProject?.client_id) return null
+    return clients.find(c => c.id === selectedProject.client_id)
+  }, [selectedProject, clients])
+
+  const supportedAgents = useMemo(() => {
+    if (!boundClient?.supported_agents) return []
+    const parsed = parseSupportedAgents(boundClient.supported_agents)
+    return Object.keys(parsed)
+  }, [boundClient])
+
+  const agentOptions = useMemo(() => {
+    if (supportedAgents.length === 0) {
+      return [{ value: '', label: '请先选择绑定了客户端的项目' }]
+    }
+    return ALL_AGENT_OPTIONS.filter(opt => supportedAgents.includes(opt.value))
+  }, [supportedAgents])
+
+  const clientModels = useMemo(() => {
+    if (!boundClient?.supported_agents) return []
+    const parsed = parseSupportedAgents(boundClient.supported_agents)
+    return parsed[formData.agent_type] || []
+  }, [boundClient, formData.agent_type])
+
+  const handleProjectChange = (project_id: string) => {
+    setFormData(prev => ({
+      ...prev,
+      project_id,
+      agent_type: '',
+      model: ''
+    }))
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -191,7 +244,7 @@ function TaskEdit() {
                   id="project_id"
                   name="project_id"
                   value={formData.project_id}
-                  onChange={handleChange}
+                  onChange={e => handleProjectChange(e.target.value)}
                   required
                   className="input"
                 >
@@ -200,9 +253,10 @@ function TaskEdit() {
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </select>
-                {formData.project_id && (
+                {selectedProject && (
                   <p className="text-xs text-slate-400 mt-1">
-                    {projects.find(p => p.id === formData.project_id)?.repo_url || '无仓库配置'}
+                    {selectedProject.repo_url || '无仓库配置'}
+                    {boundClient && ` | 客户端: ${boundClient.name}`}
                   </p>
                 )}
               </div>
@@ -213,12 +267,21 @@ function TaskEdit() {
                   name="agent_type"
                   value={formData.agent_type}
                   onChange={handleChange}
-                  className="input"
+                  required
+                  disabled={!formData.project_id || supportedAgents.length === 0}
+                  className="input disabled:bg-slate-50 disabled:text-slate-400"
                 >
+                  <option value="">{agentOptions[0]?.label || '选择 Agent'}</option>
                   {agentOptions.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
+                {!formData.project_id && (
+                  <p className="text-xs text-slate-400 mt-1">请先选择项目</p>
+                )}
+                {formData.project_id && supportedAgents.length === 0 && (
+                  <p className="text-xs text-amber-600 mt-1">该项目绑定的客户端未配置支持的 Agent</p>
+                )}
               </div>
             </div>
 
@@ -230,16 +293,26 @@ function TaskEdit() {
                   name="model"
                   value={formData.model}
                   onChange={handleChange}
-                  placeholder="选择或输入模型名称"
+                  placeholder={clientModels.length > 0 ? "选择或输入模型名称" : "输入模型名称"}
                   list="model-list"
                   className="input font-mono text-sm"
+                  disabled={!formData.agent_type}
                 />
                 <datalist id="model-list">
-                  {recentModels.map(model => (
+                  {clientModels.map(model => (
                     <option key={model} value={model} />
                   ))}
+                  {recentModels.map(model => (
+                    <option key={`recent-${model}`} value={model} />
+                  ))}
                 </datalist>
-                <p className="text-xs text-slate-400 mt-1">留空使用默认配置。OpenCode 格式：provider/model</p>
+                {formData.agent_type && (
+                  <p className="text-xs text-slate-400 mt-1">
+                    {clientModels.length > 0 
+                      ? `客户端支持 ${clientModels.length} 个模型`
+                      : '留空使用默认配置'}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="label" htmlFor="priority">优先级</label>
@@ -300,7 +373,7 @@ function TaskEdit() {
             <div className="flex items-center gap-3 pt-4">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !formData.agent_type}
                 className="btn btn-primary min-w-[120px]"
               >
                 {saving ? (

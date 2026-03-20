@@ -11,6 +11,7 @@ export interface Project {
   repo_url: string | null
   branch: string | null
   work_dir: string | null
+  client_id: string | null
   created_at: string
   updated_at: string
 }
