@@ -9,25 +9,6 @@ const agentOptions = [
   { value: 'opencode', label: 'OpenCode' },
 ]
 
-const modelOptions: Record<string, { value: string; label: string }[]> = {
-  opencode: [
-    { value: '', label: '默认模型' },
-    { value: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4' },
-    { value: 'anthropic/claude-3-5-sonnet', label: 'Claude 3.5 Sonnet' },
-    { value: 'openai/gpt-4o', label: 'GPT-4o' },
-    { value: 'openai/gpt-4.1', label: 'GPT-4.1' },
-    { value: 'openai/o3', label: 'o3' },
-    { value: 'openai/o4-mini', label: 'o4-mini' },
-  ],
-  claude_code: [
-    { value: '', label: '默认模型' },
-    { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
-    { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet' },
-    { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
-    { value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' },
-  ],
-}
-
 function TaskEdit() {
   const navigate = useNavigate()
   const { id } = useParams()
@@ -196,18 +177,15 @@ function TaskEdit() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="label" htmlFor="model">模型</label>
-                <select
+                <input
                   id="model"
                   name="model"
                   value={formData.model}
                   onChange={handleChange}
-                  className="input"
-                >
-                  {modelOptions[formData.agent_type]?.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-slate-400 mt-1">留空使用 Agent CLI 默认配置</p>
+                  placeholder="如：anthropic/claude-sonnet-4"
+                  className="input font-mono text-sm"
+                />
+                <p className="text-xs text-slate-400 mt-1">留空使用 Agent CLI 默认配置。OpenCode 格式：provider/model</p>
               </div>
               <div>
                 <label className="label" htmlFor="priority">优先级</label>
