@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty } from '@phosphor-icons/react'
+import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty, ArrowClockwise } from '@phosphor-icons/react'
 import { taskApi, Task } from '../api'
 import { formatDate } from '../utils'
 import clsx from 'clsx'
@@ -31,6 +31,7 @@ function Tasks() {
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [retryId, setRetryId] = useState<string | null>(null)
 
   useEffect(() => {
     loadTasks()
@@ -59,6 +60,18 @@ function Tasks() {
       console.error('Failed to delete task:', err)
     } finally {
       setDeleteId(null)
+    }
+  }
+
+  const handleRetry = async (id: string) => {
+    setRetryId(id)
+    try {
+      await taskApi.update(id, { status: 'pending' })
+      loadTasks()
+    } catch (err) {
+      console.error('Failed to retry task:', err)
+    } finally {
+      setRetryId(null)
     }
   }
 
@@ -192,6 +205,20 @@ function Tasks() {
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex items-center justify-end gap-2">
+                            {task.status === 'failed' && (
+                              <button
+                                onClick={() => handleRetry(task.id)}
+                                disabled={retryId === task.id}
+                                className="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors disabled:opacity-50"
+                                title="重试任务"
+                              >
+                                {retryId === task.id ? (
+                                  <Spinner size={16} className="animate-spin" />
+                                ) : (
+                                  <ArrowClockwise size={16} />
+                                )}
+                              </button>
+                            )}
                             <Link
                               to={`/tasks/${task.id}/edit`}
                               className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"

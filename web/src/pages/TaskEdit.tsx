@@ -16,6 +16,7 @@ function TaskEdit() {
 
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [originalStatus, setOriginalStatus] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     project_id: '',
@@ -40,6 +41,7 @@ function TaskEdit() {
       setLoading(true)
       const res = await taskApi.get(id!)
       const task = res.data
+      setOriginalStatus(task.status)
       setFormData({
         name: task.name,
         project_id: task.project_id,
@@ -73,7 +75,11 @@ function TaskEdit() {
     setSaving(true)
     try {
       if (isEdit) {
-        await taskApi.update(id!, formData)
+        const updateData = { ...formData }
+        if (originalStatus === 'completed' || originalStatus === 'failed') {
+          updateData.status = 'pending'
+        }
+        await taskApi.update(id!, updateData)
       } else {
         await taskApi.create(formData)
       }
