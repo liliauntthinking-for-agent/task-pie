@@ -1,11 +1,35 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty, Warning } from '@phosphor-icons/react'
 import { taskApi, Task } from '../api'
+import clsx from 'clsx'
+
+const statusOptions = [
+  { value: '', label: '全部状态' },
+  { value: 'pending', label: '待执行' },
+  { value: 'running', label: '执行中' },
+  { value: 'completed', label: '已完成' },
+  { value: 'failed', label: '失败' },
+]
+
+function TaskSkeleton() {
+  return (
+    <tr className="animate-pulse">
+      {[1, 2, 3, 4, 5, 6, 7].map(i => (
+        <td key={i} className="py-4">
+          <div className="h-4 bg-slate-200 rounded w-3/4" />
+        </td>
+      ))}
+    </tr>
+  )
+}
 
 function Tasks() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('')
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   useEffect(() => {
     loadTasks()
@@ -25,89 +49,184 @@ function Tasks() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this task?')) return
+    if (!confirm('确定要删除此任务吗？')) return
+    setDeleteId(id)
     try {
       await taskApi.delete(id)
       loadTasks()
     } catch (err) {
       console.error('Failed to delete task:', err)
+    } finally {
+      setDeleteId(null)
     }
   }
 
   const formatDate = (date: string) => {
-    return new Date(date).toLocaleString()
+    return new Date(date).toLocaleString('zh-CN', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  const getStatusLabel = (status: string) => {
+    const map: Record<string, string> = {
+      pending: '待执行',
+      running: '执行中',
+      completed: '已完成',
+      failed: '失败',
+    }
+    return map[status] || status
+  }
+
+  const getAgentLabel = (agent: string) => {
+    const map: Record<string, string> = {
+      claude_code: 'Claude Code',
+      opencode: 'OpenCode',
+    }
+    return map[agent] || agent
   }
 
   return (
-    <div>
-      <div className="page-header">
-        <h2>Tasks</h2>
-        <Link to="/tasks/new" className="btn btn-primary">+ New Task</Link>
-      </div>
-
-      <div className="card">
-        <div style={{ marginBottom: 16 }}>
-          <select
-            value={filter}
-            onChange={e => setFilter(e.target.value)}
-            style={{ padding: '8px 12px', borderRadius: 4, border: '1px solid #ddd' }}
+    <div className="p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">任务管理</h1>
+            <p className="text-slate-500 mt-1">管理和调度 Agent 执行任务</p>
+          </div>
+          <Link
+            to="/tasks/new"
+            className="btn btn-primary gap-2"
           >
-            <option value="">All Status</option>
-            <option value="pending">Pending</option>
-            <option value="running">Running</option>
-            <option value="completed">Completed</option>
-            <option value="failed">Failed</option>
-          </select>
+            <Plus size={18} weight="bold" />
+            新建任务
+          </Link>
         </div>
 
-        {loading ? (
-          <div className="loading">Loading...</div>
-        ) : tasks.length === 0 ? (
-          <div className="empty-state">No tasks found</div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Project</th>
-                <th>Priority</th>
-                <th>Status</th>
-                <th>Agent</th>
-                <th>Created</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map(task => (
-                <tr key={task.id}>
-                  <td>{task.name}</td>
-                  <td>{task.project_id}</td>
-                  <td>{task.priority}</td>
-                  <td>
-                    <span className={`status-badge status-${task.status}`}>
-                      {task.status}
-                    </span>
-                  </td>
-                  <td>{task.agent_type}</td>
-                  <td>{formatDate(task.created_at)}</td>
-                  <td>
-                    <div className="actions">
-                      <Link to={`/tasks/${task.id}/edit`} className="btn btn-secondary">
-                        Edit
-                      </Link>
-                      <button
-                        className="btn btn-danger"
-                        onClick={() => handleDelete(task.id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+        <div className="card p-0 overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
+            <Funnel size={18} className="text-slate-400" />
+            <select
+              value={filter}
+              onChange={e => setFilter(e.target.value)}
+              className="text-sm bg-transparent border-none focus:outline-none text-slate-600 cursor-pointer"
+            >
+              {statusOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </tbody>
-          </table>
-        )}
+            </select>
+          </div>
+
+          <div className="overflow-x-auto scrollbar-thin">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">任务名称</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">项目</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">优先级</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">状态</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">Agent</th>
+                  <th className="text-left py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">创建时间</th>
+                  <th className="text-right py-3 px-6 text-xs font-medium text-slate-500 uppercase tracking-wider">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <AnimatePresence mode="wait">
+                  {loading ? (
+                    <>
+                      <TaskSkeleton />
+                      <TaskSkeleton />
+                      <TaskSkeleton />
+                    </>
+                  ) : tasks.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-16">
+                        <div className="flex flex-col items-center justify-center text-slate-400">
+                          <Empty size={48} weight="thin" />
+                          <p className="mt-3 text-sm">暂无任务</p>
+                          <Link
+                            to="/tasks/new"
+                            className="mt-4 text-sm text-brand-600 hover:text-brand-700 font-medium"
+                          >
+                            创建第一个任务
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    tasks.map((task, index) => (
+                      <motion.tr
+                        key={task.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ delay: index * 0.05 }}
+                        className="hover:bg-slate-50/50 transition-colors"
+                      >
+                        <td className="py-4 px-6">
+                          <div className="font-medium text-slate-900">{task.name}</div>
+                          {task.description && (
+                            <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">{task.description}</div>
+                          )}
+                        </td>
+                        <td className="py-4 px-6">
+                          <code className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">
+                            {task.project_id}
+                          </code>
+                        </td>
+                        <td className="py-4 px-6">
+                          <span className={clsx(
+                            'inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm font-medium',
+                            task.priority >= 10 ? 'bg-red-100 text-red-700' :
+                            task.priority >= 5 ? 'bg-amber-100 text-amber-700' :
+                            'bg-slate-100 text-slate-600'
+                          )}>
+                            {task.priority}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
+                          <span className={clsx('status-badge', `status-${task.status}`)}>
+                            {task.status === 'running' && <Spinner size={12} className="animate-spin mr-1" />}
+                            {getStatusLabel(task.status)}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6 text-sm text-slate-600">
+                          {getAgentLabel(task.agent_type)}
+                        </td>
+                        <td className="py-4 px-6 text-sm text-slate-500">
+                          {formatDate(task.created_at)}
+                        </td>
+                        <td className="py-4 px-6">
+                          <div className="flex items-center justify-end gap-2">
+                            <Link
+                              to={`/tasks/${task.id}/edit`}
+                              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                            >
+                              <PencilSimple size={16} />
+                            </Link>
+                            <button
+                              onClick={() => handleDelete(task.id)}
+                              disabled={deleteId === task.id}
+                              className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              {deleteId === task.id ? (
+                                <Spinner size={16} className="animate-spin" />
+                              ) : (
+                                <Trash size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ))
+                  )}
+                </AnimatePresence>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   )
