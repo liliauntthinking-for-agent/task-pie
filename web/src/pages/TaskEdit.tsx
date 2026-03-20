@@ -132,9 +132,6 @@ function TaskEdit() {
   }, [boundClient])
 
   const agentOptions = useMemo(() => {
-    if (supportedAgents.length === 0) {
-      return [{ value: '', label: '请先选择绑定了客户端的项目' }]
-    }
     return ALL_AGENT_OPTIONS.filter(opt => supportedAgents.includes(opt.value))
   }, [supportedAgents])
 
@@ -271,7 +268,7 @@ function TaskEdit() {
                   disabled={!formData.project_id || supportedAgents.length === 0}
                   className="input disabled:bg-slate-50 disabled:text-slate-400"
                 >
-                  <option value="">{agentOptions[0]?.label || '选择 Agent'}</option>
+                  <option value="">选择 Agent</option>
                   {agentOptions.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
