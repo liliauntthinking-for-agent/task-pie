@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { ArrowLeft, Spinner, Plus } from '@phosphor-icons/react'
+import { ArrowLeft, Spinner } from '@phosphor-icons/react'
 import { taskApi, Task, projectApi, Project } from '../api'
 
 const agentOptions = [
@@ -187,29 +187,19 @@ function TaskEdit() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="label" htmlFor="project_id">项目</label>
-                <div className="flex gap-2">
-                  <select
-                    id="project_id"
-                    name="project_id"
-                    value={formData.project_id}
-                    onChange={handleChange}
-                    required
-                    className="input flex-1"
-                  >
-                    <option value="">选择项目</option>
-                    {projects.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/projects')}
-                    className="btn btn-secondary"
-                    title="管理项目"
-                  >
-                    <Plus size={18} />
-                  </button>
-                </div>
+                <select
+                  id="project_id"
+                  name="project_id"
+                  value={formData.project_id}
+                  onChange={handleChange}
+                  required
+                  className="input"
+                >
+                  <option value="">选择项目</option>
+                  {projects.map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
                 {formData.project_id && (
                   <p className="text-xs text-slate-400 mt-1">
                     {projects.find(p => p.id === formData.project_id)?.repo_url || '无仓库配置'}
