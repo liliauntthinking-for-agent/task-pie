@@ -45,6 +45,8 @@ class TaskCreate(BaseModel):
     model: Optional[str] = None
     priority: int = 0
     timeout: int = 3600
+    auto_commit: bool = True
+    auto_push: bool = False
 
 
 class TaskUpdate(BaseModel):
@@ -56,6 +58,8 @@ class TaskUpdate(BaseModel):
     priority: Optional[int] = None
     status: Optional[str] = None
     timeout: Optional[int] = None
+    auto_commit: Optional[bool] = None
+    auto_push: Optional[bool] = None
 
 
 class TaskResponse(BaseModel):
@@ -69,6 +73,10 @@ class TaskResponse(BaseModel):
     status: str
     client_id: Optional[str]
     timeout: int
+    auto_commit: bool
+    auto_push: bool
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
 
@@ -129,6 +137,8 @@ class TaskPollData(BaseModel):
     agent_type: str
     model: Optional[str]
     timeout: int
+    auto_commit: bool
+    auto_push: bool
     repo_url: Optional[str]
     branch: Optional[str]
     work_dir: Optional[str]

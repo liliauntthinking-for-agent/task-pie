@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Spinner } from '@phosphor-icons/react'
-import { taskApi, Task, projectApi, Project, clientApi, Client } from '../api'
+import { taskApi, projectApi, Project, clientApi, Client } from '../api'
 
 const ALL_AGENT_OPTIONS = [
   { value: 'claude_code', label: 'Claude Code' },
@@ -37,7 +37,9 @@ function TaskEdit() {
     agent_type: '',
     model: '',
     priority: 0,
-    timeout: 3600
+    timeout: 60,
+    auto_commit: true,
+    auto_push: false
   })
 
   useEffect(() => {
@@ -73,7 +75,9 @@ function TaskEdit() {
         agent_type: task.agent_type,
         model: task.model || '',
         priority: task.priority,
-        timeout: task.timeout
+        timeout: Math.round(task.timeout / 60),
+        auto_commit: task.auto_commit,
+        auto_push: task.auto_push
       })
     } catch (err) {
       console.error('Failed to load task:', err)
@@ -158,10 +162,14 @@ function TaskEdit() {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
+    const { name, value, type } = e.target
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'priority' || name === 'timeout' ? parseInt(value) || 0 : value
+      [name]: type === 'checkbox' 
+        ? (e.target as HTMLInputElement).checked 
+        : name === 'priority' || name === 'timeout' 
+          ? parseInt(value) || 0 
+          : value
     }))
   }
 
@@ -169,14 +177,18 @@ function TaskEdit() {
     e.preventDefault()
     setSaving(true)
     try {
+      const submitData = {
+        ...formData,
+        timeout: formData.timeout * 60
+      }
       if (isEdit) {
-        const updateData = { ...formData }
+        const updateData: Record<string, unknown> = { ...submitData }
         if (originalStatus === 'completed' || originalStatus === 'failed') {
           updateData.status = 'pending'
         }
         await taskApi.update(id!, updateData)
       } else {
-        await taskApi.create(formData)
+        await taskApi.create(submitData)
       }
       navigate('/')
     } catch (err) {
@@ -337,17 +349,44 @@ function TaskEdit() {
             </div>
 
             <div>
-              <label className="label" htmlFor="timeout">超时时间（秒）</label>
+              <label className="label" htmlFor="timeout">超时时间（分钟）</label>
               <input
                 type="number"
                 id="timeout"
                 name="timeout"
                 value={formData.timeout}
                 onChange={handleChange}
-                min={60}
+                min={1}
                 className="input font-mono"
               />
-              <p className="text-xs text-slate-400 mt-1">建议 1800-3600 秒</p>
+              <p className="text-xs text-slate-400 mt-1">建议 30-60 分钟</p>
+            </div>
+
+            <div className="space-y-4">
+              <label className="label">Git 自动操作</label>
+              <div className="flex items-center gap-6">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="auto_commit"
+                    checked={formData.auto_commit}
+                    onChange={handleChange}
+                    className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="text-sm text-slate-700">自动 Commit</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="auto_push"
+                    checked={formData.auto_push}
+                    onChange={handleChange}
+                    className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="text-sm text-slate-700">自动 Push</span>
+                </label>
+              </div>
+              <p className="text-xs text-slate-400">启用后，Agent 将在完成任务后自动执行 Git 操作</p>
             </div>
 
             <div className="flex items-center gap-3 pt-4">

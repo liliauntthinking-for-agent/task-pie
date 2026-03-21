@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 from app.database import get_db
 from app.models import Client
 from app.schemas import ClientCreate, ClientUpdate, ClientResponse, HeartbeatRequest
@@ -75,7 +75,7 @@ def heartbeat(client_id: str, data: HeartbeatRequest, db: Session = Depends(get_
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
 
-    client.last_heartbeat = datetime.utcnow()
+    client.last_heartbeat = datetime.now(timezone.utc)
     client.status = "online" if not data.current_task_id else "busy"
     client.current_task_id = data.current_task_id
 

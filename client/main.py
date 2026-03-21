@@ -82,7 +82,7 @@ class TaskPieClient:
     async def run(self):
         """Run the client."""
         print(f"Task-Pie Client starting...")
-        print(f"Server: {config.server_url}")
+        print(f"Server: {self.poller.server_url}")
         print(f"Client ID: {config.client_id or 'Not registered'}")
         print(f"Poll interval: {config.poll_interval}s")
         print(f"Work directory: {config.work_base_dir}")

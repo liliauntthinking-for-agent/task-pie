@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Trash, PencilSimple, Spinner, Folder, X } from '@phosphor-icons/react'
 import { projectApi, Project, clientApi, Client } from '../api'
 import { formatDate } from '../utils'
-import clsx from 'clsx'
 
 function ProjectSkeleton() {
   return (

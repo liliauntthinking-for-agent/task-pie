@@ -28,6 +28,10 @@ export interface Task {
   status: string
   client_id: string | null
   timeout: number
+  auto_commit: boolean
+  auto_push: boolean
+  started_at: string | null
+  finished_at: string | null
   created_at: string
   updated_at: string
 }

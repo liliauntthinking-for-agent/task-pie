@@ -9,6 +9,8 @@ Task-Pie is an Agent CLI task scheduling system with three components:
 
 Architecture: Web Frontend ↔ Server API ↔ Client ↔ Agent CLIs (Claude Code, OpenCode)
 
+**Server Port**: 8100 (API docs at http://localhost:8100/docs)
+
 ---
 
 ## Build/Lint/Test Commands
@@ -23,28 +25,36 @@ npm run build        # Type-check and build for production
 npm run preview      # Preview production build
 ```
 
-No test/lint commands configured. TypeScript compiler provides type checking.
+No test/lint commands. TypeScript strict mode with `noUnusedLocals`, `noUnusedParameters`.
 
 ### Server (`/server`)
 
 ```bash
 cd server
-pip install -r requirements.txt              # Install dependencies
-uvicorn app.main:app --reload --port 8000    # Start dev server
+pip install -r requirements.txt                    # Install dependencies
+uvicorn app.main:app --reload --port 8100         # Start dev server
 ```
 
-No test framework configured. API docs available at `/docs` when running.
+No test framework. API docs at `/docs` when running.
 
 ### Client (`/client`)
 
 ```bash
 cd client
-# Set environment variables first:
-export TASKPIE_SERVER_URL=http://localhost:8000
+export TASKPIE_SERVER_URL=http://localhost:8100
 export TASKPIE_CLIENT_ID=<client-id>
 export TASKPIE_CLIENT_TOKEN=<token>
-python main.py           # Run client
-python main.py --register --name "my-client"  # Register new client
+python main.py                                     # Run client
+python main.py --register --name "my-client"       # Register new client
+```
+
+### Database Migrations
+
+When modifying SQLAlchemy models, update the SQLite database:
+
+```bash
+cd server
+sqlite3 taskpie.db "ALTER TABLE tasks ADD COLUMN new_field TYPE;"
 ```
 
 ---
@@ -54,89 +64,103 @@ python main.py --register --name "my-client"  # Register new client
 ### TypeScript/React (Web)
 
 **Imports**
-- Group imports: external libraries first, then internal modules
-- Use named imports from barrel files: `import { Task } from '../api'`
-- Use relative paths for internal imports
+- External libraries first, then internal modules
+- Named imports: `import { Task } from '../api'`
+- Relative paths for internal imports
 
 **Formatting**
 - Single quotes for strings
-- No trailing commas in imports
 - 2-space indentation
+- No trailing commas in imports
 
 **Types**
-- Use `interface` for object shapes, `type` for unions/primitives
-- Use `Optional<T>` style with `| null` for nullable fields
-- Avoid `any`; use `unknown` when type is truly unknown
-- TypeScript strict mode is enabled with `noUnusedLocals`, `noUnusedParameters`
+- `interface` for objects, `type` for unions/primitives
+- Use `| null` for nullable fields
+- Avoid `any`; use `unknown` when needed
 
 **Components**
 - Functional components with hooks
 - Named exports: `export default function ComponentName()`
 - Destructure props in function signature
 
-**Error Handling**
-- Use try/catch with async operations
-- Log errors with `console.error()`
-- Show user-friendly messages in UI
-
 **Naming**
 - Components: PascalCase (`Tasks.tsx`)
 - Functions/variables: camelCase
-- Constants: SCREAMING_SNAKE_CASE for global, camelCase for local
-- Files: PascalCase for components, camelCase for utilities
+- Constants: SCREAMING_SNAKE_CASE (global), camelCase (local)
+
+**Styling**
+- Tailwind CSS with custom classes in `index.css`
+- Use `clsx` for conditional classes
+- Status badges: `status-badge status-{status}`
 
 ### Python (Server & Client)
 
 **Imports**
-- Standard library first, then third-party, then local
-- Use absolute imports from project root: `from app.models import Task`
-- One import per line for clarity
+- Standard library, then third-party, then local
+- Absolute imports: `from app.models import Task`
 
 **Formatting**
 - Double quotes for strings
 - 4-space indentation
 - Max line length: 100 characters
-- Blank lines between class methods, after imports
 
 **Types**
-- Use type hints on all function signatures
-- Use `Optional[T]` for optional parameters/returns
-- Use `list[T]`, `dict[str, T]` instead of `List`, `Dict` (Python 3.10+)
+- Type hints on all function signatures
+- `Optional[T]` for optional parameters
+- `list[T]`, `dict[str, T]` (Python 3.10+)
 - Pydantic models for API schemas
 
-**Classes**
-- Use dataclasses for simple data containers
-- Use Pydantic `BaseModel` for API schemas
-- SQLAlchemy models in `models/` directory
-
-**Error Handling**
-- Use specific exceptions with descriptive messages
-- FastAPI: raise `HTTPException` with status_code and detail
-- Client: catch exceptions, return `ExecutionResult` with error
-
 **Naming**
-- Classes: PascalCase (`TaskPoller`, `ExecutionResult`)
-- Functions/variables: snake_case (`get_task`, `task_id`)
-- Constants: SCREAMING_SNAKE_CASE (`TASK_STATUS`)
-- Private methods: prefix with underscore (`_run_command`)
+- Classes: PascalCase (`TaskPoller`)
+- Functions/variables: snake_case (`get_task`)
+- Constants: SCREAMING_SNAKE_CASE
+- Private methods: prefix `_` (`_run_command`)
 
-**Docstrings**
-- Use triple-double quotes
-- Include Args, Returns sections for complex functions
-- One-line docstrings for simple functions
+**Datetime Handling**
+```python
+from datetime import datetime, timezone
+# Always use timezone-aware datetimes
+now = datetime.now(timezone.utc)  # NOT datetime.utcnow()
+```
 
-### API Patterns
+**Path Handling**
+```python
+import os
+# Always expand ~ in paths
+work_dir = os.path.expanduser(work_dir)
+```
 
-**FastAPI Routes** (`server/app/api/`)
-- Use APIRouter with prefix: `router = APIRouter(prefix="/api/tasks")`
-- Pydantic schemas for request/response: `response_model=TaskResponse`
-- Use `Depends(get_db)` for database sessions
-- Return dicts for simple responses, models for complex ones
+---
 
-**React API Client** (`web/src/api/`)
-- Axios with base URL `/api`
-- Export typed API objects: `taskApi`, `clientApi`, `historyApi`
-- Use `Partial<T>` for update payloads
+## Key Patterns
+
+### Adding a Task Model Field
+
+1. Add field to `server/app/models/task.py`
+2. Add to `TaskCreate`, `TaskUpdate`, `TaskResponse` in `schemas.py`
+3. Add to `TaskPollData` if needed for client
+4. Update database: `sqlite3 taskpie.db "ALTER TABLE tasks ADD COLUMN field TYPE;"`
+5. Update `web/src/api/index.ts` Task interface
+6. Update forms in `web/src/pages/TaskEdit.tsx`
+
+### Adding an API Endpoint
+
+1. Create/update Pydantic schema in `schemas.py`
+2. Add route handler in `api/*.py`
+3. Use `response_model=SchemaName` for typed responses
+
+### Adding a Web Page
+
+1. Create component in `pages/`
+2. Add Route in `App.tsx`
+3. Add NavLink in sidebar
+4. Add API functions in `api/index.ts` if needed
+
+### Adding an Agent CLI
+
+1. Create adapter in `client/agents/` extending `BaseAgent`
+2. Register in `client/agents/__init__.py`
+3. Parse JSON output to reduce log size
 
 ---
 
@@ -144,59 +168,39 @@ python main.py --register --name "my-client"  # Register new client
 
 ```
 task-pie/
-├── web/                    # React frontend
-│   ├── src/
-│   │   ├── api/           # API client
-│   │   ├── pages/         # Page components
-│   │   ├── App.tsx        # Main app with routing
-│   │   └── main.tsx       # Entry point
-│   └── package.json
-├── server/                 # FastAPI backend
-│   ├── app/
-│   │   ├── api/           # Route handlers
-│   │   ├── models/        # SQLAlchemy models
-│   │   ├── main.py        # FastAPI app
-│   │   ├── database.py    # DB setup
-│   │   └── schemas.py     # Pydantic models
-│   └── requirements.txt
-├── client/                 # Task execution client
-│   ├── agents/            # Agent CLI adapters
-│   ├── main.py            # Entry point
-│   ├── poller.py          # Task polling
-│   └── executor.py        # Task execution
-└── README.md
+├── web/src/
+│   ├── api/index.ts         # API client & types
+│   ├── pages/               # Page components
+│   ├── App.tsx              # Routes & layout
+│   └── index.css            # Tailwind + custom styles
+├── server/app/
+│   ├── api/                 # Route handlers
+│   ├── models/              # SQLAlchemy models
+│   ├── schemas.py           # Pydantic models
+│   └── main.py              # FastAPI app
+├── client/
+│   ├── agents/              # Agent CLI adapters
+│   ├── executor.py          # Task execution
+│   └── poller.py            # Task polling
+└── SKILL.md                 # Task management skill for agents
 ```
-
----
-
-## Key Patterns
-
-### Adding a new API endpoint (Server)
-1. Create/update Pydantic schema in `schemas.py`
-2. Add route handler in appropriate `api/*.py` file
-3. Update SQLAlchemy model if needed in `models/`
-
-### Adding a new page (Web)
-1. Create component in `pages/`
-2. Add Route in `App.tsx`
-3. Add NavLink in sidebar if needed
-4. Add API types/functions in `api/index.ts` if needed
-
-### Adding a new Agent CLI (Client)
-1. Create new adapter in `client/agents/` extending `BaseAgent`
-2. Register in `client/agents/__init__.py`
-3. Add agent type to `server/app/models/task.py` enum if needed
 
 ---
 
 ## Environment Variables
 
-**Server**: None required (SQLite DB auto-created at `./taskpie.db`)
-
 **Client**:
 - `TASKPIE_SERVER_URL` - Server URL (default: http://localhost:8000)
 - `TASKPIE_CLIENT_ID` - Client ID (required)
 - `TASKPIE_CLIENT_TOKEN` - Auth token
-- `TASKPIE_CLIENT_NAME` - Display name
-- `TASKPIE_POLL_INTERVAL` - Polling seconds (default: 5)
-- `TASKPIE_WORK_DIR` - Working directory (default: ~/.task-pie/workspace)
+- `TASKPIE_OPENCODE_PATH` - Path to opencode CLI
+
+---
+
+## Important Notes
+
+- **Timeout**: Frontend displays in minutes, backend stores in seconds
+- **Git Operations**: Tasks support `auto_commit` and `auto_push` flags
+- **Timezone**: All datetimes stored as UTC, use `datetime.now(timezone.utc)`
+- **Path Expansion**: Always use `os.path.expanduser()` for paths with `~`
+- **Concurrent Execution**: Same project cannot have concurrent tasks

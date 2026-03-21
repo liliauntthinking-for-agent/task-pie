@@ -32,11 +32,19 @@
   body {
     @apply bg-slate-50 text-slate-900 font-sans;
   }
+
+  button, a, [role="button"], label, input[type="checkbox"], input[type="radio"], select {
+    cursor: pointer;
+  }
+
+  button:disabled, a:disabled, [role="button"]:disabled {
+    cursor: not-allowed;
+  }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn:active {

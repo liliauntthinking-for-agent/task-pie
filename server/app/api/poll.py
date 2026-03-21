@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 from app.database import get_db
 from app.models import Task, Client, ExecutionHistory, TaskStatus, Project
 from app.schemas import TaskPollResponse, TaskPollData, ReportRequest
@@ -43,6 +43,7 @@ def poll_task(client_id: str, db: Session = Depends(get_db)):
 
     task.status = TaskStatus.RUNNING.value
     task.client_id = client_id
+    task.started_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(task)
 
@@ -55,6 +56,8 @@ def poll_task(client_id: str, db: Session = Depends(get_db)):
         agent_type=task.agent_type,
         model=task.model,
         timeout=task.timeout,
+        auto_commit=task.auto_commit,
+        auto_push=task.auto_push,
         repo_url=project.repo_url if project else None,
         branch=project.branch if project else None,
         work_dir=project.work_dir if project else None
@@ -74,7 +77,8 @@ def report_result(report: ReportRequest, db: Session = Depends(get_db)):
     # Update task status
     task.status = TaskStatus.COMPLETED.value if report.status == "success" else TaskStatus.FAILED.value
     if report.finished_at is None:
-        report.finished_at = datetime.utcnow()
+        report.finished_at = datetime.now(timezone.utc)
+    task.finished_at = report.finished_at
     db.commit()
 
     # Create history record

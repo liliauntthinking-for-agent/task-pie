@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Funnel, Trash, PencilSimple, Spinner, Empty, ArrowClockwise } from '@phosphor-icons/react'
@@ -10,9 +10,61 @@ const statusOptions = [
   { value: '', label: '全部状态' },
   { value: 'pending', label: '待执行' },
   { value: 'running', label: '执行中' },
-  { value: 'completed', label: '已完成' },
   { value: 'failed', label: '失败' },
 ]
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) {
+    return `${seconds}秒`
+  } else if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return secs > 0 ? `${minutes}分${secs}秒` : `${minutes}分钟`
+  } else {
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    return minutes > 0 ? `${hours}小时${minutes}分` : `${hours}小时`
+  }
+}
+
+function TaskDuration({ task }: { task: Task }) {
+  const [, setTick] = useState(0)
+  
+  useEffect(() => {
+    if (task.status === 'running' && task.started_at) {
+      const interval = setInterval(() => setTick(t => t + 1), 1000)
+      return () => clearInterval(interval)
+    }
+  }, [task.status, task.started_at])
+  
+  const duration = useMemo(() => {
+    if (!task.started_at) return null
+    
+    const startTime = new Date(task.started_at).getTime()
+    
+    if (task.status === 'running') {
+      const now = Date.now()
+      const seconds = Math.floor((now - startTime) / 1000)
+      return formatDuration(seconds)
+    }
+    
+    if ((task.status === 'completed' || task.status === 'failed') && task.finished_at) {
+      const endTime = new Date(task.finished_at).getTime()
+      const seconds = Math.floor((endTime - startTime) / 1000)
+      return formatDuration(seconds)
+    }
+    
+    return null
+  }, [task.status, task.started_at, task.finished_at])
+  
+  if (!duration) return null
+  
+  return (
+    <span className="text-xs text-slate-500 ml-2">
+      ({duration})
+    </span>
+  )
+}
 
 function TaskSkeleton() {
   return (
@@ -29,26 +81,38 @@ function TaskSkeleton() {
 function Tasks() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Record<string, Project>>({})
+  const [projectList, setProjectList] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [projectFilter, setProjectFilter] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [retryId, setRetryId] = useState<string | null>(null)
 
   useEffect(() => {
     loadData()
-  }, [filter])
+    const interval = setInterval(loadData, 5000)
+    return () => clearInterval(interval)
+  }, [statusFilter, projectFilter])
 
   const loadData = async () => {
     try {
       setLoading(true)
+      const params: { status?: string; project_id?: string } = {}
+      if (statusFilter) params.status = statusFilter
+      if (projectFilter) params.project_id = projectFilter
+      
       const [tasksRes, projectsRes] = await Promise.all([
-        taskApi.list(filter ? { status: filter } : undefined),
+        taskApi.list(Object.keys(params).length > 0 ? params : undefined),
         projectApi.list()
       ])
-      setTasks(tasksRes.data)
+      const sortedTasks = tasksRes.data
+        .filter(t => t.status !== 'completed')
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      setTasks(sortedTasks)
       const projectMap: Record<string, Project> = {}
       projectsRes.data.forEach(p => { projectMap[p.id] = p })
       setProjects(projectMap)
+      setProjectList(projectsRes.data)
     } catch (err) {
       console.error('Failed to load tasks:', err)
     } finally {
@@ -117,17 +181,32 @@ function Tasks() {
         </div>
 
         <div className="card p-0 overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
-            <Funnel size={18} className="text-slate-400" />
-            <select
-              value={filter}
-              onChange={e => setFilter(e.target.value)}
-              className="text-sm bg-transparent border-none focus:outline-none text-slate-600 cursor-pointer"
-            >
-              {statusOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-6">
+            <div className="flex items-center gap-2">
+              <Funnel size={18} className="text-slate-400" />
+              <select
+                value={statusFilter}
+                onChange={e => setStatusFilter(e.target.value)}
+                className="text-sm bg-transparent border-none focus:outline-none text-slate-600 cursor-pointer"
+              >
+                {statusOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-400">项目:</span>
+              <select
+                value={projectFilter}
+                onChange={e => setProjectFilter(e.target.value)}
+                className="text-sm bg-transparent border-none focus:outline-none text-slate-600 cursor-pointer"
+              >
+                <option value="">全部项目</option>
+                {projectList.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="overflow-x-auto scrollbar-thin">
@@ -195,10 +274,13 @@ function Tasks() {
                           </span>
                         </td>
                         <td className="py-4 px-6">
-                          <span className={clsx('status-badge', `status-${task.status}`)}>
-                            {task.status === 'running' && <Spinner size={12} className="animate-spin mr-1" />}
-                            {getStatusLabel(task.status)}
-                          </span>
+                          <div className="flex items-center">
+                            <span className={clsx('status-badge', `status-${task.status}`)}>
+                              {task.status === 'running' && <Spinner size={12} className="animate-spin mr-1" />}
+                              {getStatusLabel(task.status)}
+                            </span>
+                            <TaskDuration task={task} />
+                          </div>
                         </td>
                         <td className="py-4 px-6 text-sm text-slate-600">
                           {getAgentLabel(task.agent_type)}

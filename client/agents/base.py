@@ -51,12 +51,18 @@ class BaseAgent(ABC):
         timeout: int
     ) -> ExecutionResult:
         """Run a shell command with timeout."""
+        import os
+        import shlex
         try:
-            process = await asyncio.create_subprocess_exec(
-                *command,
+            env = os.environ.copy()
+            shell_cmd = ' '.join(shlex.quote(c) for c in command)
+            
+            process = await asyncio.create_subprocess_shell(
+                shell_cmd,
                 cwd=work_dir,
                 stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+                stderr=asyncio.subprocess.PIPE,
+                env=env
             )
 
             try:
